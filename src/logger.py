@@ -10,5 +10,17 @@ LOG_FILE_PATH = os.path.join(logs_dir, LOG_FILE)
 logging.basicConfig(
     filename=LOG_FILE_PATH,
     format="[%(asctime)s] line %(lineno)d %(name)s - %(levelname)s - %(message)s",
-    level=logging.INFO,
+    level=logging.DEBUG,
 )
+
+# Also echo INFO+ to console for local training / Flask debugging (once)
+if not any(
+    isinstance(h, logging.StreamHandler) and not isinstance(h, logging.FileHandler)
+    for h in logging.getLogger().handlers
+):
+    _console = logging.StreamHandler()
+    _console.setLevel(logging.INFO)
+    _console.setFormatter(
+        logging.Formatter("[%(asctime)s] %(levelname)s - %(message)s")
+    )
+    logging.getLogger().addHandler(_console)

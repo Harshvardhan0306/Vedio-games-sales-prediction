@@ -12,19 +12,19 @@ def run_training_pipeline():
         logging.info("==== Training pipeline started ====")
 
         train_path, test_path = DataIngestion().initiate_data_ingestion()
-        X_train, y_train, X_test, y_test = (
+        X_train, y_train, X_test, y_test, preprocessor = (
             DataTransformation().initiate_data_transformation(train_path, test_path)
         )
 
-        print("Transformed training shape:", X_train.shape)
-        print("Transformed test shape:", X_test.shape)
+        print("Transformed training shape:", getattr(X_train, "shape", X_train))
+        print("Transformed test shape:", getattr(X_test, "shape", X_test))
 
-        comparison = ModelTrainer().initiate_model_trainer(
-            X_train, y_train, X_test, y_test
+        report = ModelTrainer().initiate_model_trainer(
+            X_train, y_train, X_test, y_test, preprocessor=preprocessor
         )
 
         logging.info("==== Training pipeline finished ====")
-        return comparison
+        return report
 
     except Exception as e:
         raise CustomException(e, sys) from e
@@ -32,8 +32,12 @@ def run_training_pipeline():
 
 if __name__ == "__main__":
     result = run_training_pipeline()
-    print("\nModel comparison summary:")
-    for name, score in result["cv_scores"].items():
+    print("\nModel comparison summary (CV R²):")
+    for name, info in result["models"].items():
         marker = " ← selected" if name == result["selected_model"] else ""
-        print(f"  {name}: CV R² = {score:.4f}{marker}")
-    print(f"  Test R² after tuning: {result['test_r2']:.4f}")
+        print(f"  {name}: {info['cv_r2_mean']:.4f}{marker}")
+    tm = result["test_metrics"]
+    print(
+        f"  Tuned test — R²={tm['r2']:.4f} | RMSE={tm['rmse']:.4f} | "
+        f"MAE={tm['mae']:.4f} | MSE={tm['mse']:.4f}"
+    )

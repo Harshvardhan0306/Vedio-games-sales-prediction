@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block page_title %}Overview Dashboard{% endblock %}
+{% block page_subtitle %}Executive snapshot of the Video Game Sales dataset and market signals.{% endblock %}
+
+{% block content %}
+<section class="grid grid-6">
+  <div class="card kpi"><div class="label">Total games</div><div class="value">{{ "{:,}".format(kpis.total_games) }}</div><div class="meta">Titles in dataset</div></div>
+  <div class="card kpi"><div class="label">Global sales</div><div class="value">{{ "%.1f"|format(kpis.total_global_sales) }}M</div><div class="meta">Sum of Global_Sales</div></div>
+  <div class="card kpi"><div class="label">Avg sales</div><div class="value">{{ "%.2f"|format(kpis.avg_global_sales) }}M</div><div class="meta">Per title</div></div>
+  <div class="card kpi"><div class="label">Platforms</div><div class="value">{{ kpis.platforms }}</div><div class="meta">Unique platforms</div></div>
+  <div class="card kpi"><div class="label">Genres</div><div class="value">{{ kpis.genres }}</div><div class="meta">Unique genres</div></div>
+  <div class="card kpi"><div class="label">Publishers</div><div class="value">{{ kpis.publishers }}</div><div class="meta">Unique publishers</div></div>
+</section>
+
+<section class="grid grid-2">
+  <div class="card">
+    <h3>Global sales over time</h3>
+    <p class="hint">Year-wise sum of Global_Sales (millions)</p>
+    <div id="chart-yearly" class="chart-box"></div>
+  </div>
+  <div class="card">
+    <h3>Regional sales mix</h3>
+    <p class="hint">NA · EU · JP · Other (descriptive only — not model features)</p>
+    <div id="chart-regional" class="chart-box"></div>
+  </div>
+</section>
+
+<section class="grid grid-3">
+  <div class="card">
+    <h3>Sales by genre</h3>
+    <div id="chart-genre" class="chart-box sm"></div>
+  </div>
+  <div class="card">
+    <h3>Sales by platform</h3>
+    <div id="chart-platform" class="chart-box sm"></div>
+  </div>
+  <div class="card">
+    <h3>Top publishers</h3>
+    <div id="chart-publisher" class="chart-box sm"></div>
+  </div>
+</section>
+
+<section class="card">
+  <h3>Top 10 bestselling games</h3>
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr><th>Name</th><th>Platform</th><th>Year</th><th>Publisher</th><th>Global Sales (M)</th></tr>
+      </thead>
+      <tbody>
+        {% for g in charts.top_games %}
+        <tr>
+          <td>{{ g.Name }}</td>
+          <td>{{ g.Platform }}</td>
+          <td>{{ g.Year }}</td>
+          <td>{{ g.Publisher }}</td>
+          <td class="num">{{ "%.2f"|format(g.Global_Sales) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.OVERVIEW_CHARTS = {{ charts | tojson }};
+</script>
+{% endblock %}

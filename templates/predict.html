@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Sales Prediction{% endblock %}
+{% block page_title %}Sales Prediction{% endblock %}
+{% block page_subtitle %}Estimate Global_Sales from Platform, Year, Genre, and Publisher — no regional leakage features.{% endblock %}
+{% block top_badge %}Model: {{ model_name }}{% endblock %}
+
+{% block content %}
+<section class="prediction-hero">
+  <form class="card" id="predict-form">
+    <h3>Prediction inputs</h3>
+    <p class="hint">All fields are required. Rare publishers are mapped to “Other” to match training.</p>
+    <div class="grid" style="gap:0.85rem">
+      <div class="field">
+        <label for="Platform">Platform</label>
+        <select id="Platform" name="Platform" required>
+          {% for p in platforms %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="Year">Release year</label>
+        <input id="Year" name="Year" type="number" min="1980" max="2025" value="2010" required>
+      </div>
+      <div class="field">
+        <label for="Genre">Genre</label>
+        <select id="Genre" name="Genre" required>
+          {% for g in genres %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="Publisher">Publisher</label>
+        <select id="Publisher" name="Publisher" required>
+          {% for pub in publishers %}<option value="{{ pub }}">{{ pub }}</option>{% endfor %}
+        </select>
+      </div>
+      <button class="btn btn-primary" type="submit">Predict global sales</button>
+    </div>
+  </form>
+
+  <div class="card result-card" id="predict-result">
+    <div class="empty-state">Submit a configuration to generate a live model prediction.</div>
+  </div>
+</section>
+
+<section class="card">
+  <h3>Top influencing features</h3>
+  <p class="hint">From the saved best model (coefficients or importances). Shown after a prediction.</p>
+  <div id="chart-pred-importance" class="chart-box sm"></div>
+</section>
+{% endblock %}

@@ -1,82 +1,201 @@
-from flask import Flask, render_template, request
+import os
 
+from flask import Flask, jsonify, render_template, request
+
+from src.logger import logging
 from src.pipeline.predict_pipeline import CustomData, PredictPipeline
+from src.utils.data_service import (
+    analytics_payload,
+    comparable_history,
+    dataset_profile,
+    explore_games,
+    load_dataset,
+    load_metrics,
+    load_publisher_choices,
+    overview_charts,
+    overview_kpis,
+)
 
 app = Flask(__name__)
 
-PLATFORMS = [
-    "2600", "3DO", "3DS", "DC", "DS", "GB", "GBA", "GC", "GEN", "GG",
-    "N64", "NES", "NG", "PC", "PCFX", "PS", "PS2", "PS3", "PS4", "PSP",
-    "PSV", "SAT", "SCD", "SNES", "TG16", "WS", "Wii", "WiiU", "X360",
-    "XB", "XOne",
-]
-GENRES = [
-    "Action", "Adventure", "Fighting", "Misc", "Platform", "Puzzle",
-    "Racing", "Role-Playing", "Shooter", "Simulation", "Sports", "Strategy",
-]
-PUBLISHERS = [
-    "Electronic Arts", "Activision", "Namco Bandai Games", "Ubisoft",
-    "Konami Digital Entertainment", "THQ", "Nintendo",
-    "Sony Computer Entertainment", "Sega", "Take-Two Interactive",
-    "Capcom", "Atari", "Tecmo Koei", "Square Enix",
-    "Warner Bros. Interactive Entertainment", "Disney Interactive Studios",
-    "Microsoft Game Studios", "Eidos Interactive", "Midway Games",
-    "505 Games",
-]
 
+def _filter_options():
+    df = load_dataset()
+    years = sorted(int(y) for y in df["Year"].dropna().unique())
+    return {
+        "platforms": sorted(df["Platform"].dropna().unique().tolist()),
+        "genres": sorted(df["Genre"].dropna().unique().tolist()),
+        "publishers": load_publisher_choices(),
+        "all_publishers": sorted(df["Publisher"].dropna().unique().tolist())[:200],
+        "years": years,
+        "year_min": years[0] if years else 1980,
+        "year_max": years[-1] if years else 2020,
+    }
+
+
+@app.context_processor
+def inject_globals():
+    return {"app_name": "Aether Sales Lab", "app_tagline": "Video Game Sales Intelligence"}
+
+
+# ─── Pages ───────────────────────────────────────────────────────────────────
 
 @app.route("/")
-def home():
+def overview():
     return render_template(
-        "index.html",
-        platforms=PLATFORMS,
-        genres=GENRES,
-        publishers=PUBLISHERS,
+        "overview.html",
+        active="overview",
+        kpis=overview_kpis(),
+        charts=overview_charts(),
     )
 
 
-@app.route("/predict", methods=["POST"])
-def predict():
+@app.route("/analytics")
+def analytics():
+    opts = _filter_options()
+    return render_template("analytics.html", active="analytics", **opts)
+
+
+@app.route("/explorer")
+def explorer():
+    opts = _filter_options()
+    return render_template("explorer.html", active="explorer", **opts)
+
+
+@app.route("/predict", methods=["GET", "POST"])
+def predict_page():
+    opts = _filter_options()
+    metrics = load_metrics()
+    return render_template(
+        "predict.html",
+        active="predict",
+        model_name=metrics.get("selected_model", "—"),
+        **opts,
+    )
+
+
+@app.route("/performance")
+def performance():
+    metrics = load_metrics()
+    return render_template(
+        "performance.html",
+        active="performance",
+        metrics=metrics,
+        has_metrics=bool(metrics),
+    )
+
+
+@app.route("/dataset")
+def dataset_page():
+    return render_template(
+        "dataset.html",
+        active="dataset",
+        profile=dataset_profile(),
+    )
+
+
+@app.route("/documentation")
+def documentation():
+    return render_template("documentation.html", active="documentation")
+
+
+# ─── APIs ────────────────────────────────────────────────────────────────────
+
+@app.route("/api/overview")
+def api_overview():
+    return jsonify({"kpis": overview_kpis(), "charts": overview_charts()})
+
+
+@app.route("/api/analytics")
+def api_analytics():
+    payload = analytics_payload(
+        year_min=request.args.get("year_min", type=float),
+        year_max=request.args.get("year_max", type=float),
+        platform=request.args.get("platform") or None,
+        genre=request.args.get("genre") or None,
+        publisher=request.args.get("publisher") or None,
+    )
+    return jsonify(payload)
+
+
+@app.route("/api/games")
+def api_games():
+    return jsonify(
+        explore_games(
+            q=request.args.get("q", ""),
+            platform=request.args.get("platform") or None,
+            genre=request.args.get("genre") or None,
+            publisher=request.args.get("publisher") or None,
+            year_min=request.args.get("year_min", type=float),
+            year_max=request.args.get("year_max", type=float),
+            sort_by=request.args.get("sort_by", "Global_Sales"),
+            sort_dir=request.args.get("sort_dir", "desc"),
+            page=request.args.get("page", 1, type=int),
+            page_size=request.args.get("page_size", 20, type=int),
+        )
+    )
+
+
+@app.route("/api/metrics")
+def api_metrics():
+    return jsonify(load_metrics())
+
+
+@app.route("/api/predict", methods=["POST"])
+def api_predict():
     try:
-        form = request.form
-        year = form.get("Year", type=int)
-        if year is None or year < 1980 or year > 2025:
-            raise ValueError("Year must be between 1980 and 2025.")
+        data = request.get_json(silent=True) or {}
+        platform = (data.get("Platform") or "").strip()
+        genre = (data.get("Genre") or "").strip()
+        publisher = (data.get("Publisher") or "").strip()
+        year = data.get("Year")
 
-        platform = form.get("Platform")
-        genre = form.get("Genre")
-        publisher = form.get("Publisher")
         if not platform or not genre or not publisher:
-            raise ValueError("Platform, Genre, and Publisher are required.")
+            return jsonify({"error": "Platform, Genre, and Publisher are required."}), 400
+        try:
+            year = int(year)
+        except (TypeError, ValueError):
+            return jsonify({"error": "Year must be a valid integer."}), 400
+        if year < 1980 or year > 2025:
+            return jsonify({"error": "Year must be between 1980 and 2025."}), 400
 
-        data = CustomData(
-            Platform=platform,
-            Year=year,
-            Genre=genre,
-            Publisher=publisher,
-        )
-        input_df = data.to_dataframe()
-        prediction = PredictPipeline().predict(input_df)
+        if not os.path.exists("artifacts/model.pkl") or not os.path.exists(
+            "artifacts/preprocessor.pkl"
+        ):
+            return (
+                jsonify(
+                    {
+                        "error": "Model artifacts missing. Run: python -m src.pipeline.train_pipeline"
+                    }
+                ),
+                503,
+            )
 
-        return render_template(
-            "index.html",
-            platforms=PLATFORMS,
-            genres=GENRES,
-            publishers=PUBLISHERS,
-            result=round(prediction, 3),
-            platform=platform,
-            year=year,
-            genre=genre,
-            publisher=publisher,
+        frame = CustomData(platform, year, genre, publisher).to_dataframe()
+        prediction = PredictPipeline().predict(frame)
+        history = comparable_history(platform, genre, publisher, year)
+        metrics = load_metrics()
+        importance = (metrics.get("feature_importance") or [])[:8]
+
+        logging.info(f"API prediction={prediction:.4f} for {platform}/{year}/{genre}")
+        return jsonify(
+            {
+                "prediction": round(float(prediction), 3),
+                "units": "millions of copies",
+                "inputs": {
+                    "Platform": platform,
+                    "Year": year,
+                    "Genre": genre,
+                    "Publisher": frame.iloc[0]["Publisher"],
+                },
+                "model": metrics.get("selected_model"),
+                "history": history,
+                "feature_importance": importance,
+            }
         )
-    except Exception as e:
-        return render_template(
-            "index.html",
-            platforms=PLATFORMS,
-            genres=GENRES,
-            publishers=PUBLISHERS,
-            error=str(e),
-        ), 400
+    except Exception as exc:
+        logging.error(f"API predict error: {exc}")
+        return jsonify({"error": str(exc)}), 500
 
 
 if __name__ == "__main__":

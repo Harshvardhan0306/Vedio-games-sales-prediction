@@ -20,6 +20,7 @@ class DataTransformation:
 
     def get_data_transformer(self, numeric_cols, categorical_cols):
         try:
+            logging.info("Building numeric and categorical preprocessing pipelines")
             numeric_pipeline = Pipeline(
                 steps=[
                     ("imputer", SimpleImputer(strategy="median")),
@@ -30,7 +31,10 @@ class DataTransformation:
             categorical_pipeline = Pipeline(
                 steps=[
                     ("imputer", SimpleImputer(strategy="most_frequent")),
-                    ("onehot", OneHotEncoder(handle_unknown="ignore")),
+                    (
+                        "onehot",
+                        OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+                    ),
                 ]
             )
 
@@ -40,7 +44,6 @@ class DataTransformation:
                     ("cat", categorical_pipeline, categorical_cols),
                 ]
             )
-
             return preprocessor
 
         except Exception as e:
@@ -50,19 +53,19 @@ class DataTransformation:
         try:
             train_df = pd.read_csv(train_path)
             test_df = pd.read_csv(test_path)
+            logging.info(
+                f"Loaded train={train_df.shape}, test={test_df.shape} for transformation"
+            )
 
             drop_cols = [TARGET_COL]
+            feature_df = train_df.drop(columns=drop_cols)
 
-            numeric_cols = (
-                train_df.drop(columns=drop_cols)
-                .select_dtypes(include=["int64", "float64"])
-                .columns.tolist()
-            )
-            categorical_cols = (
-                train_df.drop(columns=drop_cols)
-                .select_dtypes(include=["object"])
-                .columns.tolist()
-            )
+            numeric_cols = feature_df.select_dtypes(
+                include=["int64", "float64", "int32", "float32"]
+            ).columns.tolist()
+            categorical_cols = feature_df.select_dtypes(
+                include=["object", "category", "bool"]
+            ).columns.tolist()
 
             logging.info(f"Numeric columns: {numeric_cols}")
             logging.info(f"Categorical columns: {categorical_cols}")
@@ -74,6 +77,7 @@ class DataTransformation:
             X_test = test_df.drop(columns=drop_cols)
             y_test = test_df[TARGET_COL]
 
+            # Fit on train only — transform on test (no leakage)
             X_train_arr = preprocessor.fit_transform(X_train)
             X_test_arr = preprocessor.transform(X_test)
 
@@ -82,8 +86,12 @@ class DataTransformation:
                 pickle.dump(preprocessor, f)
 
             logging.info("Saved preprocessing object to artifacts/preprocessor.pkl")
+            logging.info(
+                f"Transformed shapes — train={X_train_arr.shape}, test={X_test_arr.shape}"
+            )
 
-            return X_train_arr, y_train, X_test_arr, y_test
+            return X_train_arr, y_train, X_test_arr, y_test, preprocessor
 
         except Exception as e:
+            logging.error("Data transformation failed")
             raise CustomException(e, sys) from e

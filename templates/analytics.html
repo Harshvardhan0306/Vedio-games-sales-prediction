@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Sales Analytics{% endblock %}
+{% block page_title %}Sales Analytics{% endblock %}
+{% block page_subtitle %}Interactive breakdowns by platform, genre, publisher, year, and region.{% endblock %}
+
+{% block content %}
+<div id="analytics-root">
+  <form class="card filters" id="analytics-filters">
+    <div class="field">
+      <label for="year_min">Year from</label>
+      <input type="number" id="year_min" name="year_min" value="{{ year_min }}" min="{{ year_min }}" max="{{ year_max }}">
+    </div>
+    <div class="field">
+      <label for="year_max">Year to</label>
+      <input type="number" id="year_max" name="year_max" value="{{ year_max }}" min="{{ year_min }}" max="{{ year_max }}">
+    </div>
+    <div class="field">
+      <label for="platform">Platform</label>
+      <select id="platform" name="platform">
+        <option value="">All platforms</option>
+        {% for p in platforms %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="genre">Genre</label>
+      <select id="genre" name="genre">
+        <option value="">All genres</option>
+        {% for g in genres %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="publisher">Publisher</label>
+      <select id="publisher" name="publisher">
+        <option value="">All publishers</option>
+        {% for pub in all_publishers %}<option value="{{ pub }}">{{ pub }}</option>{% endfor %}
+      </select>
+    </div>
+  </form>
+
+  <div class="card" style="display:flex;justify-content:space-between;align-items:center">
+    <div>
+      <h3 style="margin:0">Filtered market view</h3>
+      <p class="hint" style="margin:0.3rem 0 0">Charts update instantly when filters change.</p>
+    </div>
+    <span class="badge" id="analytics-count">Loading…</span>
+  </div>
+
+  <section class="grid grid-2">
+    <div class="card"><h3>Platform-wise sales</h3><div id="a-platform" class="chart-box"></div></div>
+    <div class="card"><h3>Genre-wise sales</h3><div id="a-genre" class="chart-box"></div></div>
+    <div class="card"><h3>Publisher-wise sales</h3><div id="a-publisher" class="chart-box"></div></div>
+    <div class="card"><h3>Year-wise global sales</h3><div id="a-yearly" class="chart-box"></div></div>
+    <div class="card"><h3>Regional sales</h3><div id="a-regional" class="chart-box"></div></div>
+    <div class="card"><h3>Global sales distribution</h3><p class="hint">Clipped at 10M for readability</p><div id="a-dist" class="chart-box"></div></div>
+  </section>
+</div>
+{% endblock %}

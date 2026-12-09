@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Model Performance{% endblock %}
+{% block page_title %}Model Performance{% endblock %}
+{% block page_subtitle %}Honest comparison of regressors with cross-validation and held-out test metrics.{% endblock %}
+{% block top_badge %}{% if has_metrics %}Best: {{ metrics.selected_model }}{% else %}Train model first{% endif %}{% endblock %}
+
+{% block content %}
+{% if not has_metrics %}
+<div class="card error-state">
+  No <code>artifacts/model_metrics.json</code> found. Run
+  <code>python -m src.pipeline.train_pipeline</code> to generate evaluation results.
+</div>
+{% else %}
+<section class="grid grid-6">
+  <div class="card kpi"><div class="label">Best model</div><div class="value" style="font-size:1.05rem">{{ metrics.selected_model }}</div></div>
+  <div class="card kpi"><div class="label">CV R²</div><div class="value">{{ "%.3f"|format(metrics.best_cv_r2) }}</div></div>
+  <div class="card kpi"><div class="label">Test R²</div><div class="value">{{ "%.3f"|format(metrics.test_metrics.r2) }}</div></div>
+  <div class="card kpi"><div class="label">Test RMSE</div><div class="value">{{ "%.3f"|format(metrics.test_metrics.rmse) }}</div></div>
+  <div class="card kpi"><div class="label">Test MAE</div><div class="value">{{ "%.3f"|format(metrics.test_metrics.mae) }}</div></div>
+  <div class="card kpi"><div class="label">Test MSE</div><div class="value">{{ "%.3f"|format(metrics.test_metrics.mse) }}</div></div>
+</section>
+
+<section class="card">
+  <h3>Algorithm comparison</h3>
+  <p class="hint">CV R² selects the tuning candidate; test metrics below are pre-tune baselines except the selected model’s tuned scores in the KPIs.</p>
+  <div id="chart-model-compare" class="chart-box"></div>
+  <div class="table-wrap" style="margin-top:1rem">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Model</th><th>CV R²</th><th>CV Std</th><th>Test R²</th><th>Test RMSE</th><th>Test MAE</th><th>Test MSE</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for name, info in metrics.models.items() %}
+        <tr>
+          <td>{{ name }}{% if name == metrics.selected_model %} ★{% endif %}</td>
+          <td class="num">{{ "%.4f"|format(info.cv_r2_mean) }}</td>
+          <td class="num">{{ "%.4f"|format(info.cv_r2_std) }}</td>
+          <td class="num">{{ "%.4f"|format(info.test_before_tuning.r2) }}</td>
+          <td class="num">{{ "%.4f"|format(info.test_before_tuning.rmse) }}</td>
+          <td class="num">{{ "%.4f"|format(info.test_before_tuning.mae) }}</td>
+          <td class="num">{{ "%.4f"|format(info.test_before_tuning.mse) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="hint" style="margin-top:0.8rem">Tuned params for {{ metrics.selected_model }}: <code>{{ metrics.best_params }}</code></p>
+</section>
+
+<section class="grid grid-2">
+  <div class="card">
+    <h3>Actual vs predicted</h3>
+    <p class="hint">Held-out test sample after tuning</p>
+    <div id="chart-actual-pred" class="chart-box"></div>
+  </div>
+  <div class="card">
+    <h3>Residual analysis</h3>
+    <p class="hint">Actual − predicted on the same sample</p>
+    <div id="chart-residuals" class="chart-box"></div>
+  </div>
+</section>
+
+<section class="card">
+  <h3>Feature importance</h3>
+  <p class="hint">Top signals from the selected model (absolute coefficients or tree importances)</p>
+  <div id="chart-importance" class="chart-box"></div>
+</section>
+
+<section class="card">
+  <h3>Notes</h3>
+  <p class="hint" style="margin:0">{{ metrics.notes }}</p>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.MODEL_METRICS = {{ metrics | tojson }};
+</script>
+{% endblock %}

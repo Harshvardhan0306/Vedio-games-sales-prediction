@@ -2,22 +2,24 @@
 
 ## What is the dataset, and what are we predicting?
 
-The [Video Game Sales](https://www.kaggle.com/datasets/gregorut/videogamesales) dataset (Gregory Smith / VGChartz) lists ~16.6k titles with sales above 100k copies. We predict **Global_Sales** (worldwide units sold, in millions) from **Platform**, **Year**, **Genre**, and **Publisher**.
+The [Video Game Sales](https://www.kaggle.com/datasets/gregorut/videogamesales) dataset (~16.6k titles) reports sales above 100k copies. We predict **Global_Sales** (millions of units) from **Platform**, **Year**, **Genre**, and **Publisher**.
 
-Regional sales columns (`NA_Sales`, `EU_Sales`, `JP_Sales`, `Other_Sales`) are excluded on purpose — they nearly sum to the target and would leak the answer.
+Regional columns are excluded — they nearly sum to the target and would leak the answer.
 
 ## What's messy, and how did we handle it?
 
-- **Missing `Year` (~271 rows)** and **missing `Publisher` (~58 rows)** — imputed in the transformation pipeline (median for Year, most frequent for Publisher).
-- **High-cardinality Publisher (~578 values)** — one-hot encoded with `handle_unknown="ignore"` so unseen publishers at prediction time do not crash the app.
-- **Skewed target** — most games sell little; a few blockbusters dominate. That makes raw accuracy-style thinking useless; we track **R²**, **RMSE**, and **MAE**.
+- Missing **Year** (~271) and **Publisher** (~58) → imputed in the sklearn pipeline (median / most frequent).
+- High-cardinality publishers → top-40 kept, remainder mapped to **Other**.
+- Extremely right-skewed sales (Wii Sports at 82M vs long tail near 0.01M) → evaluate with R² / RMSE / MAE, not “accuracy”.
 
 ## Patterns worth acting on
 
-1. Platform and publisher strongly separate hits from the long tail (Nintendo / major console titles sit far above the median).
-2. Genre matter less alone than in combination with platform (e.g. shooters on Xbox/PS generations).
-3. Release year captures era effects (console cycles), so keeping Year as a numeric feature is useful.
+1. Platform and publisher dominate average sales (Nintendo / major consoles).
+2. Genre alone is weaker than platform × publisher combinations.
+3. Year captures console-era cycles and belongs as a numeric feature.
 
-## Baseline and what it told us
+## Baseline vs final model
 
-A quick LabelEncoder + Ridge / linear-style baseline in the EDA notebook establishes a floor. The proper ColumnTransformer + tuned tree/boosting models in Units 4–5 are expected to beat that floor; if they do not, the “improvements” are not real improvements.
+- Notebook baseline (LabelEncoder + Ridge) established a weak but honest floor.
+- Production comparison of six regressors selected **GradientBoosting** (CV R² ≈ 0.141, test R² ≈ 0.096, RMSE ≈ 1.95).
+- Low R² is informative: metadata alone cannot fully explain hit vs flop variance — and inventing a higher score would be dishonest.

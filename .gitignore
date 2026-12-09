@@ -6,3 +6,6 @@ artifacts/*.pkl
 artifacts/*.csv
 logs/
 .env
+.DS_Store
+*.egg-info/
+.pytest_cache/

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Game Explorer{% endblock %}
+{% block page_title %}Game Explorer{% endblock %}
+{% block page_subtitle %}Search and filter the full catalog with regional sales breakdowns.{% endblock %}
+
+{% block content %}
+<div id="explorer-root">
+  <form class="card" id="explorer-filters" style="display:grid;gap:0.85rem">
+    <div class="filters" style="grid-template-columns: 1.4fr repeat(4, 1fr);">
+      <div class="field">
+        <label for="q">Search game</label>
+        <input id="q" name="q" type="search" placeholder="e.g. Mario, GTA, Zelda">
+      </div>
+      <div class="field">
+        <label for="platform">Platform</label>
+        <select id="platform" name="platform">
+          <option value="">All</option>
+          {% for p in platforms %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="genre">Genre</label>
+        <select id="genre" name="genre">
+          <option value="">All</option>
+          {% for g in genres %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="year_min">Year from</label>
+        <input type="number" name="year_min" value="{{ year_min }}">
+      </div>
+      <div class="field">
+        <label for="year_max">Year to</label>
+        <input type="number" name="year_max" value="{{ year_max }}">
+      </div>
+    </div>
+    <div class="field" style="max-width:420px">
+      <label for="publisher">Publisher</label>
+      <select id="publisher" name="publisher">
+        <option value="">All publishers</option>
+        {% for pub in all_publishers %}<option value="{{ pub }}">{{ pub }}</option>{% endfor %}
+      </select>
+    </div>
+  </form>
+
+  <section class="card">
+    <div style="display:flex;justify-content:space-between;gap:1rem;align-items:center;margin-bottom:0.7rem">
+      <h3 style="margin:0">Catalog</h3>
+      <span class="badge" id="explorer-meta">Loading…</span>
+    </div>
+    <div class="table-wrap" style="max-height:560px">
+      <table class="data" id="games-table">
+        <thead>
+          <tr>
+            <th data-sort="Name">Name</th>
+            <th data-sort="Platform">Platform</th>
+            <th data-sort="Year">Year</th>
+            <th data-sort="Genre">Genre</th>
+            <th data-sort="Publisher">Publisher</th>
+            <th data-sort="NA_Sales">NA</th>
+            <th data-sort="EU_Sales">EU</th>
+            <th data-sort="Global_Sales">Global</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <button class="btn btn-ghost" type="button" id="prev-page">Previous</button>
+      <button class="btn btn-ghost" type="button" id="next-page">Next</button>
+    </div>
+  </section>
+</div>
+{% endblock %}

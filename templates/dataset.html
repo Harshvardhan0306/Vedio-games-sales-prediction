@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Dataset{% endblock %}
+{% block page_title %}Dataset Information{% endblock %}
+{% block page_subtitle %}Schema, quality checks, and documentation for vgsales.csv.{% endblock %}
+
+{% block content %}
+<section class="grid grid-3">
+  <div class="card kpi"><div class="label">Records</div><div class="value">{{ "{:,}".format(profile.rows) }}</div></div>
+  <div class="card kpi"><div class="label">Columns</div><div class="value">{{ profile.columns }}</div></div>
+  <div class="card kpi"><div class="label">Duplicate rows</div><div class="value">{{ profile.duplicates }}</div></div>
+</section>
+
+<section class="grid grid-2">
+  <div class="card docs">
+    <h3>Description</h3>
+    <p style="color:var(--muted);margin:0">
+      {{ profile.source }}. Games with reported sales above 100,000 copies.
+      The modeling target is <code>{{ profile.target }}</code>. Features used for prediction:
+      {% for f in profile.model_features %}<code>{{ f }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.
+    </p>
+    <h3 style="margin-top:1rem">Leakage excluded</h3>
+    <div class="pill-row">
+      {% for c in profile.leakage_excluded %}<span class="pill">{{ c }}</span>{% endfor %}
+    </div>
+  </div>
+  <div class="card">
+    <h3>Missing values</h3>
+    {% if profile.missing %}
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Column</th><th>Missing count</th></tr></thead>
+        <tbody>
+          {% for col, cnt in profile.missing.items() %}
+          <tr><td>{{ col }}</td><td class="num">{{ cnt }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty-state">No missing values detected after load coercions.</p>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <h3>Column dictionary</h3>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Column</th><th>Dtype</th><th>Role</th></tr></thead>
+      <tbody>
+        {% set roles = {
+          'Rank': 'Identifier / ranking',
+          'Name': 'Game title (not used in model)',
+          'Platform': 'Model feature',
+          'Year': 'Model feature',
+          'Genre': 'Model feature',
+          'Publisher': 'Model feature',
+          'NA_Sales': 'Regional sales — excluded (leakage)',
+          'EU_Sales': 'Regional sales — excluded (leakage)',
+          'JP_Sales': 'Regional sales — excluded (leakage)',
+          'Other_Sales': 'Regional sales — excluded (leakage)',
+          'Global_Sales': 'Prediction target'
+        } %}
+        {% for col in profile.column_names %}
+        <tr>
+          <td>{{ col }}</td>
+          <td><code>{{ profile.dtypes[col] }}</code></td>
+          <td>{{ roles.get(col, '—') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <h3>Statistical summary (sales + year)</h3>
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Stat</th>
+          {% for col in ['Year','NA_Sales','EU_Sales','JP_Sales','Other_Sales','Global_Sales'] %}
+          <th>{{ col }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for stat in ['count','mean','std','min','25%','50%','75%','max'] %}
+        <tr>
+          <td>{{ stat }}</td>
+          {% for col in ['Year','NA_Sales','EU_Sales','JP_Sales','Other_Sales','Global_Sales'] %}
+          <td class="num">
+            {% if profile.describe[col] and profile.describe[col][stat] is not none %}
+              {{ "%.3f"|format(profile.describe[col][stat]) }}
+            {% else %}—{% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
