@@ -1,82 +1,85 @@
 {% extends "base.html" %}
 {% block title %}Model Performance{% endblock %}
-{% block page_title %}Model Performance{% endblock %}
-{% block page_subtitle %}Honest comparison of regressors with cross-validation and held-out test metrics.{% endblock %}
-{% block top_badge %}{% if has_metrics %}Best: {{ metrics.selected_model }}{% else %}Train model first{% endif %}{% endblock %}
+{% block page_title %}Model Arena{% endblock %}
+{% block page_subtitle %}How closely did each model predict sales for games it had never seen?{% endblock %}
 
 {% block content %}
-{% if not has_metrics %}
+{% if not has_metrics or not metrics.ranked_models %}
 <div class="card error-state">
-  No <code>artifacts/model_metrics.json</code> found. Run
-  <code>python -m src.pipeline.train_pipeline</code> to generate evaluation results.
+  Model results are not available. Run <code>python -m src.pipeline.train_pipeline</code> to train the approved models.
 </div>
 {% else %}
-<section class="grid grid-6">
-  <div class="card kpi"><div class="label">Best model</div><div class="value" style="font-size:1.05rem">{{ metrics.selected_model }}</div></div>
-  <div class="card kpi"><div class="label">CV R²</div><div class="value">{{ "%.3f"|format(metrics.best_cv_r2) }}</div></div>
-  <div class="card kpi"><div class="label">Test R²</div><div class="value">{{ "%.3f"|format(metrics.test_metrics.r2) }}</div></div>
-  <div class="card kpi"><div class="label">Test RMSE</div><div class="value">{{ "%.3f"|format(metrics.test_metrics.rmse) }}</div></div>
-  <div class="card kpi"><div class="label">Test MAE</div><div class="value">{{ "%.3f"|format(metrics.test_metrics.mae) }}</div></div>
-  <div class="card kpi"><div class="label">Test MSE</div><div class="value">{{ "%.3f"|format(metrics.test_metrics.mse) }}</div></div>
+<section class="card arena-intro champion">
+  <div>
+    <span class="winner-badge"><i class="fa-solid fa-crown"></i> Selected model</span>
+    <h2>{{ metrics.winner }}</h2>
+    <p>Highest mean R² across five validation rounds. Editions of the same title stay together.{% if tied_with %} {{ tied_with }} scored nearly as well.{% endif %}</p>
+  </div>
+  <a class="btn btn-primary" href="/predict">Predict sales ↗</a>
 </section>
-
+<nav id="contenders" aria-label="Select a model to inspect">
+{% for m in metrics.ranked_models %}
+  <button class="arena-card" type="button" data-index="{{ loop.index0 }}" aria-pressed="{{ 'true' if loop.first else 'false' }}" style="--rank:{{ loop.index }}">
+    <span class="eyebrow">#0{{ loop.index }} &nbsp; <i class="fa-solid {{ m.icon }}"></i></span>
+    <strong>{{ m.name }}</strong>
+    <span class="hint">CV R² &nbsp; <b>{{ "%.3f"|format(m.cv_r2_mean) }}</b></span>
+  </button>
+{% endfor %}
+</nav>
+<section class="grid grid-2">
+  <div class="card">
+    <div class="arena-card-heading"><h3>Model comparison</h3>
+      <select id="score-choice" aria-label="Comparison metric"><option>R²</option><option>MAE</option><option>RMSE</option><option>MSE</option></select>
+    </div>
+    <p id="score-help" class="hint"></p>
+    <div id="scores" class="pulse-plot"></div>
+  </div>
+  <div class="card">
+    <span class="eyebrow" data-focus></span>
+    <h3>Feature importance</h3><p class="hint" id="feature-help"></p>
+    <div id="signals" class="pulse-plot"></div>
+  </div>
+</section>
 <section class="card">
-  <h3>Algorithm comparison</h3>
-  <p class="hint">CV R² selects the tuning candidate; test metrics below are pre-tune baselines except the selected model’s tuned scores in the KPIs.</p>
-  <div id="chart-model-compare" class="chart-box"></div>
-  <div class="table-wrap" style="margin-top:1rem">
-    <table class="data">
-      <thead>
-        <tr>
-          <th>Model</th><th>CV R²</th><th>CV Std</th><th>Test R²</th><th>Test RMSE</th><th>Test MAE</th><th>Test MSE</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for name, info in metrics.models.items() %}
-        <tr>
-          <td>{{ name }}{% if name == metrics.selected_model %} ★{% endif %}</td>
-          <td class="num">{{ "%.4f"|format(info.cv_r2_mean) }}</td>
-          <td class="num">{{ "%.4f"|format(info.cv_r2_std) }}</td>
-          <td class="num">{{ "%.4f"|format(info.test_before_tuning.r2) }}</td>
-          <td class="num">{{ "%.4f"|format(info.test_before_tuning.rmse) }}</td>
-          <td class="num">{{ "%.4f"|format(info.test_before_tuning.mae) }}</td>
-          <td class="num">{{ "%.4f"|format(info.test_before_tuning.mse) }}</td>
-        </tr>
-        {% endfor %}
+  <div class="arena-card-heading"><h3 id="diagnostic" aria-live="polite"></h3>
+    <select id="axis-choice" aria-label="Sales scale"><option value="log">Log scale</option><option value="linear">Linear scale</option></select>
+  </div>
+  <p id="test-info" class="hint"></p>
+  <div class="grid grid-2">
+    <div><h4>Actual vs predicted sales</h4><p class="hint">Above the diagonal means the model predicted too many copies.</p><div class="pulse-plot" id="observed"></div></div>
+    <div><h4>Residuals</h4><p class="hint" id="residual-help"></p><div class="pulse-plot" id="errors"></div></div>
+  </div>
+</section>
+{% if curve %}
+<section class="card">
+  <span class="eyebrow">Selected model · {{ curve.winner }}</span>
+  <h3>Learning curve</h3>
+  <p class="hint">How does prediction error change as {{ curve.winner }} learns from more titles? Lower is better.</p>
+  <div id="learning-curve" class="pulse-plot"></div>
+  <script type="application/json" id="curve-data">{{ curve.points|tojson }}</script>
+</section>
+{% endif %}
+<details class="card"><summary>Training and tuning</summary>
+<p>We held back 20% of game titles for the final test. Each training fold learned how to fill missing years, scale numbers, encode categories and weight title words. Models learned on log-transformed sales.</p>
+<p>Grid search tuned {{ metrics.winner }} after selection. Winning settings{% for key,value in metrics.best_params.items() %} · {{ key.split('__')[-1].replace('_',' ') }} = {{ value if value is not none else 'unlimited' }}{% endfor %}.</p>
+{% if benchmark %}<p>Separate experiment · Extra Trees used the same five training folds outside the live ranking. Mean R² {{ "%.3f"|format(benchmark.r2) }} · MAE {{ "%.3f"|format(benchmark.mae) }}M · RMSE {{ "%.3f"|format(benchmark.rmse) }}M.</p>{% endif %}
+</details>
+<script type="application/json" id="model-data">{{ metrics.ranked_models|tojson }}</script>
+<details class="card"><summary>Full evaluation metrics</summary>
+  <div class="table-wrap">
+    <table class="data" id="model-comparison-table">
+      <thead><tr><th>Rank</th><th>Model</th><th class="num">CV R²</th><th class="num">CV Std</th><th class="num">CV RMSE (M copies)</th><th class="num">CV MAE (M copies)</th><th class="num">Holdout R²</th><th class="num">Holdout RMSE (M copies)</th><th class="num">Holdout MAE (M copies)</th><th class="num">Time</th><th class="num">Gap</th></tr></thead>
+      <tbody id="model-comparison-body">
+      {% for model in metrics.ranked_models %}
+        <tr><td>#{{ loop.index }}</td><td>{{ model.name }}</td><td class="num">{{ "%.3f"|format(model.cv_r2_mean) }}</td><td class="num">{{ "%.3f"|format(model.cv_r2_std) }}</td><td class="num">{{ "%.3f"|format(model.cv_rmse) }}</td><td class="num">{{ "%.3f"|format(model.cv_mae) }}</td><td class="num">{{ "%.3f"|format(model.holdout_metrics.r2) }}</td><td class="num">{{ "%.3f"|format(model.holdout_metrics.rmse) }}</td><td class="num">{{ "%.3f"|format(model.holdout_metrics.mae) }}</td><td class="num">{{ "%.1f"|format(model.training_time_seconds) }}s</td><td class="num">{{ "%+.3f"|format(model.cv_holdout_gap) }}</td></tr>
+      {% endfor %}
       </tbody>
     </table>
   </div>
-  <p class="hint" style="margin-top:0.8rem">Tuned params for {{ metrics.selected_model }}: <code>{{ metrics.best_params }}</code></p>
-</section>
-
-<section class="grid grid-2">
-  <div class="card">
-    <h3>Actual vs predicted</h3>
-    <p class="hint">Held-out test sample after tuning</p>
-    <div id="chart-actual-pred" class="chart-box"></div>
-  </div>
-  <div class="card">
-    <h3>Residual analysis</h3>
-    <p class="hint">Actual − predicted on the same sample</p>
-    <div id="chart-residuals" class="chart-box"></div>
-  </div>
-</section>
-
-<section class="card">
-  <h3>Feature importance</h3>
-  <p class="hint">Top signals from the selected model (absolute coefficients or tree importances)</p>
-  <div id="chart-importance" class="chart-box"></div>
-</section>
-
-<section class="card">
-  <h3>Notes</h3>
-  <p class="hint" style="margin:0">{{ metrics.notes }}</p>
-</section>
+  <p class="hint reading-note">
+    <strong>Reading these results:</strong> CV scores come from training folds. Holdout scores use unseen titles. A negative R² means the model did worse than predicting the evaluation set mean.
+  </p>
+</details>
 {% endif %}
 {% endblock %}
 
-{% block scripts %}
-<script>
-  window.MODEL_METRICS = {{ metrics | tojson }};
-</script>
-{% endblock %}

@@ -1,11 +1,12 @@
 import json
 from pathlib import Path
+from uuid import uuid4
 
 
 def md(source: str) -> dict:
     return {
         "cell_type": "markdown",
-        "metadata": {},
+        "metadata": {"id": uuid4().hex[:8], "language": "markdown"},
         "source": source.splitlines(keepends=True),
     }
 
@@ -14,7 +15,7 @@ def code(source: str) -> dict:
     return {
         "cell_type": "code",
         "execution_count": None,
-        "metadata": {},
+        "metadata": {"id": uuid4().hex[:8], "language": "python"},
         "outputs": [],
         "source": source.splitlines(keepends=True),
     }
@@ -34,9 +35,12 @@ import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import LabelEncoder
-from sklearn.linear_model import Ridge
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 sns.set_theme(style="whitegrid", context="notebook")
 df = pd.read_csv("../data/raw/vgsales.csv")
@@ -104,24 +108,24 @@ sns.heatmap(df[cols].corr(), annot=True, cmap="coolwarm", fmt=".2f", ax=ax)
 ax.set_title("Correlation heatmap")
 plt.tight_layout(); plt.show()"""
     ),
-    md("## Baseline model (quick & dirty)"),
+    md("## Baseline model (quick Linear Regression)"),
     code(
         """df_b = df.copy()
-df_b["Year"] = df_b["Year"].fillna(df_b["Year"].median())
+df_b["Year"] = pd.to_numeric(df_b["Year"], errors="coerce")
 df_b["Publisher"] = df_b["Publisher"].fillna("Unknown")
 features = ["Platform", "Year", "Genre", "Publisher"]
-le = LabelEncoder()
-for col in ["Platform", "Genre", "Publisher"]:
-    df_b[col] = le.fit_transform(df_b[col].astype(str))
 X = df_b[features]
 y = df_b["Global_Sales"]
+numeric = Pipeline([("imputer", SimpleImputer(strategy="median")), ("scale", StandardScaler())])
+categorical = Pipeline([("imputer", SimpleImputer(strategy="most_frequent")), ("onehot", OneHotEncoder(handle_unknown="ignore"))])
+preprocessor = ColumnTransformer([("num", numeric, ["Year"]), ("cat", categorical, ["Platform", "Genre", "Publisher"])])
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
-model = Ridge(alpha=1.0)
+model = Pipeline([("preprocessor", preprocessor), ("regressor", LinearRegression())])
 model.fit(X_train, y_train)
 preds = model.predict(X_test)
 print(f"Baseline R²:   {r2_score(y_test, preds):.4f}")
-print(f"Baseline RMSE: {mean_squared_error(y_test, preds) ** 0.5:.4f}")
-print(f"Baseline MAE:  {mean_absolute_error(y_test, preds):.4f}")"""
+print(f"Baseline RMSE: {mean_squared_error(y_test, preds) ** 0.5:.4f}M copies")
+print(f"Baseline MAE:  {mean_absolute_error(y_test, preds):.4f}M copies")"""
     ),
     md(
         """## Takeaways for the pipeline
@@ -129,7 +133,7 @@ print(f"Baseline MAE:  {mean_absolute_error(y_test, preds):.4f}")"""
 1. Drop regional sales from features (leakage).
 2. Impute Year / Publisher inside a sklearn pipeline.
 3. Cap rare publishers; prefer proper ColumnTransformer over LabelEncoder.
-4. Use R² / RMSE / MAE; expect modest R² from metadata alone."""
+4. Compare the five approved models with title-grouped CV and holdout metrics."""
     ),
 ]
 

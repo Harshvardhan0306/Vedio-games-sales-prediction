@@ -1,9 +1,9 @@
-import os
 import sys
-import pickle
 
+import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
+from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -15,12 +15,9 @@ TARGET_COL = "Global_Sales"
 
 
 class DataTransformation:
-    def __init__(self):
-        self.preprocessor_path = os.path.join("artifacts", "preprocessor.pkl")
-
-    def get_data_transformer(self, numeric_cols, categorical_cols):
+    def get_data_transformer(self):
         try:
-            logging.info("Building numeric and categorical preprocessing pipelines")
+            logging.info("Building numeric, categorical, and title-text preprocessing")
             numeric_pipeline = Pipeline(
                 steps=[
                     ("imputer", SimpleImputer(strategy="median")),
@@ -33,16 +30,33 @@ class DataTransformation:
                     ("imputer", SimpleImputer(strategy="most_frequent")),
                     (
                         "onehot",
-                        OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+                        OneHotEncoder(
+                            handle_unknown="ignore",
+                            sparse_output=True,
+                            dtype=np.float32,
+                        ),
                     ),
                 ]
             )
 
             preprocessor = ColumnTransformer(
                 [
-                    ("num", numeric_pipeline, numeric_cols),
-                    ("cat", categorical_pipeline, categorical_cols),
-                ]
+                    ("num", numeric_pipeline, ["Year"]),
+                    ("cat", categorical_pipeline, ["Platform", "Genre", "Publisher"]),
+                    (
+                        "title",
+                        TfidfVectorizer(
+                            max_features=500,
+                            ngram_range=(1, 2),
+                            min_df=2,
+                            strip_accents="unicode",
+                            sublinear_tf=True,
+                            dtype=np.float32,
+                        ),
+                        "Name",
+                    ),
+                ],
+                sparse_threshold=0.8,
             )
             return preprocessor
 
@@ -57,40 +71,19 @@ class DataTransformation:
                 f"Loaded train={train_df.shape}, test={test_df.shape} for transformation"
             )
 
-            drop_cols = [TARGET_COL]
-            feature_df = train_df.drop(columns=drop_cols)
-
-            numeric_cols = feature_df.select_dtypes(
-                include=["int64", "float64", "int32", "float32"]
-            ).columns.tolist()
-            categorical_cols = feature_df.select_dtypes(
-                include=["object", "category", "bool"]
-            ).columns.tolist()
-
-            logging.info(f"Numeric columns: {numeric_cols}")
-            logging.info(f"Categorical columns: {categorical_cols}")
-
-            preprocessor = self.get_data_transformer(numeric_cols, categorical_cols)
-
-            X_train = train_df.drop(columns=drop_cols)
+            feature_cols = ["Name", "Platform", "Year", "Genre", "Publisher"]
+            X_train = train_df[feature_cols].copy()
             y_train = train_df[TARGET_COL]
-            X_test = test_df.drop(columns=drop_cols)
+            X_test = test_df[feature_cols].copy()
             y_test = test_df[TARGET_COL]
+            X_train["Name"] = X_train["Name"].fillna("Unknown Title").astype(str)
+            X_test["Name"] = X_test["Name"].fillna("Unknown Title").astype(str)
+            preprocessor = self.get_data_transformer()
 
-            # Fit on train only — transform on test (no leakage)
-            X_train_arr = preprocessor.fit_transform(X_train)
-            X_test_arr = preprocessor.transform(X_test)
-
-            os.makedirs("artifacts", exist_ok=True)
-            with open(self.preprocessor_path, "wb") as f:
-                pickle.dump(preprocessor, f)
-
-            logging.info("Saved preprocessing object to artifacts/preprocessor.pkl")
             logging.info(
-                f"Transformed shapes — train={X_train_arr.shape}, test={X_test_arr.shape}"
+                f"Prepared raw feature frames — train={X_train.shape}, test={X_test.shape}"
             )
-
-            return X_train_arr, y_train, X_test_arr, y_test, preprocessor
+            return X_train, y_train, X_test, y_test, preprocessor
 
         except Exception as e:
             logging.error("Data transformation failed")

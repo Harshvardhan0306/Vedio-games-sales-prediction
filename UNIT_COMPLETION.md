@@ -77,9 +77,9 @@ Status key:
 | Feature importance | COMPLETED AND TESTED |
 | Actual vs predicted + residuals saved | COMPLETED AND TESTED |
 | Best model saved (`artifacts/model.pkl`) | COMPLETED AND TESTED |
-| Metrics report (`artifacts/model_metrics.json`) | COMPLETED AND TESTED |
+| Metrics report (`artifacts/metrics.json`) | COMPLETED AND TESTED |
 
-**Measured best model:** GradientBoosting · test R² 0.096 · RMSE 1.949 · MAE 0.533 · MSE 3.797
+**Current selection** is Random Forest. See Model Arena for live validation and holdout results. Extra Trees runs separately on training folds with `python -m scripts.extra_trees_cv` and does not enter production selection.
 
 ## Unit 6 — Prediction Pipeline & Deployment
 

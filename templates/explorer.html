@@ -5,8 +5,8 @@
 
 {% block content %}
 <div id="explorer-root">
-  <form class="card" id="explorer-filters" style="display:grid;gap:0.85rem">
-    <div class="filters" style="grid-template-columns: 1.4fr repeat(4, 1fr);">
+  <form class="card explorer-filters-card" id="explorer-filters">
+    <div class="filters explorer-filters-grid">
       <div class="field">
         <label for="q">Search game</label>
         <input id="q" name="q" type="search" placeholder="e.g. Mario, GTA, Zelda">
@@ -14,61 +14,123 @@
       <div class="field">
         <label for="platform">Platform</label>
         <select id="platform" name="platform">
-          <option value="">All</option>
+          <option value="">All platforms</option>
           {% for p in platforms %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
         </select>
       </div>
       <div class="field">
         <label for="genre">Genre</label>
         <select id="genre" name="genre">
-          <option value="">All</option>
+          <option value="">All genres</option>
           {% for g in genres %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
         </select>
       </div>
       <div class="field">
         <label for="year_min">Year from</label>
-        <input type="number" name="year_min" value="{{ year_min }}">
+        <input type="number" id="explorer-year-min" name="year_min" value="{{ year_min }}" min="{{ year_min }}" max="{{ year_max }}">
       </div>
       <div class="field">
         <label for="year_max">Year to</label>
-        <input type="number" name="year_max" value="{{ year_max }}">
+        <input type="number" id="explorer-year-max" name="year_max" value="{{ year_max }}" min="{{ year_min }}" max="{{ year_max }}">
       </div>
     </div>
-    <div class="field" style="max-width:420px">
-      <label for="publisher">Publisher</label>
-      <select id="publisher" name="publisher">
-        <option value="">All publishers</option>
-        {% for pub in all_publishers %}<option value="{{ pub }}">{{ pub }}</option>{% endfor %}
-      </select>
+    <div class="explorer-secondary-row">
+      <div class="field combobox" id="publisher-combobox">
+        <label for="publisher-search">Publisher</label>
+        <div class="combobox-wrap">
+          <input id="publisher-search" type="text" placeholder="All publishers (type to filter)…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="publisher-combo-list">
+          <button class="combobox-clear" id="publisher-clear" type="button" aria-label="Clear publisher" hidden><i class="fa-solid fa-xmark"></i></button>
+          <input type="hidden" id="publisher" name="publisher" value="">
+          <div class="combobox-list" id="publisher-combo-list" role="listbox" hidden></div>
+        </div>
+      </div>
+
+      <div class="explorer-toggles">
+        <label class="toggle-control">
+          <input type="checkbox" id="explorer-include-unknown" name="include_unknown" checked>
+          <span>Include unknown year ({{ unknown_year_count }})</span>
+        </label>
+        <label class="toggle-control">
+          <input type="checkbox" id="explorer-favorites-only">
+          <span><i class="fa-solid fa-star" style="color:var(--warning)" aria-hidden="true"></i> Favorites only</span>
+        </label>
+        <button class="btn btn-ghost btn-sm" id="explorer-surprise" type="button">
+          <i class="fa-solid fa-dice" aria-hidden="true"></i> Surprise me
+        </button>
+        <button class="btn btn-ghost btn-sm" id="explorer-reset" type="button">
+          <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset
+        </button>
+      </div>
     </div>
   </form>
 
-  <section class="card">
-    <div style="display:flex;justify-content:space-between;gap:1rem;align-items:center;margin-bottom:0.7rem">
-      <h3 style="margin:0">Catalog</h3>
-      <span class="badge" id="explorer-meta">Loading…</span>
+  <div class="compare-tray card" id="compare-tray" hidden>
+    <div class="compare-tray-info">
+      <strong>Compare games</strong>
+      <div class="pill-row" id="compare-tray-pills"></div>
     </div>
-    <div class="table-wrap" style="max-height:560px">
-      <table class="data" id="games-table">
+    <div class="compare-tray-actions">
+      <button class="btn btn-primary btn-sm" id="open-compare-btn" type="button" disabled>Compare (0/4)</button>
+      <button class="btn btn-ghost btn-sm" id="clear-compare-btn" type="button">Clear</button>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="explorer-toolbar">
+      <div>
+        <h3 style="margin:0">Catalog</h3>
+        <span class="hint" id="explorer-meta">Loading…</span>
+      </div>
+      <div class="explorer-toolbar-controls">
+        <label class="page-size-label">
+          <span>Rows</span>
+          <select id="explorer-page-size" aria-label="Rows per page">
+            <option value="25" selected>25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+        </label>
+        <div class="segmented" id="explorer-view-toggle" role="group" aria-label="View mode">
+          <button type="button" data-mode="table" class="is-active"><i class="fa-solid fa-table" aria-hidden="true"></i> Table</button>
+          <button type="button" data-mode="grid"><i class="fa-solid fa-grip" aria-hidden="true"></i> Cards</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap explorer-table-wrap" id="explorer-table-wrap">
+      <table class="data interactive-rows" id="games-table">
         <thead>
           <tr>
+            <th class="col-tight">Fav</th>
+            <th class="col-tight">Cmp</th>
             <th data-sort="Name">Name</th>
             <th data-sort="Platform">Platform</th>
             <th data-sort="Year">Year</th>
             <th data-sort="Genre">Genre</th>
             <th data-sort="Publisher">Publisher</th>
-            <th data-sort="NA_Sales">NA</th>
-            <th data-sort="EU_Sales">EU</th>
-            <th data-sort="Global_Sales">Global</th>
+            <th data-sort="NA_Sales" class="num">North America (M copies)</th>
+            <th data-sort="EU_Sales" class="num">Europe (M copies)</th>
+            <th data-sort="Global_Sales" class="num">Global (M copies)</th>
           </tr>
         </thead>
         <tbody></tbody>
       </table>
     </div>
-    <div class="pager">
-      <button class="btn btn-ghost" type="button" id="prev-page">Previous</button>
-      <button class="btn btn-ghost" type="button" id="next-page">Next</button>
+
+    <div class="explorer-grid" id="explorer-grid" hidden></div>
+
+    <div class="pager explorer-pager">
+      <div class="pager-buttons" id="explorer-page-numbers"></div>
+      <div class="pager-jump">
+        <label for="goto-page-input">Go to page</label>
+        <input id="goto-page-input" type="number" min="1" value="1">
+        <button class="btn btn-ghost btn-sm" id="goto-page-btn" type="button">Go</button>
+      </div>
     </div>
   </section>
 </div>
+
+<script>
+  window.ALL_PUBLISHERS = {{ all_publishers | tojson }};
+</script>
 {% endblock %}

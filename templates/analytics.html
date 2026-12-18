@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Sales Analytics{% endblock %}
 {% block page_title %}Sales Analytics{% endblock %}
-{% block page_subtitle %}Interactive breakdowns by platform, genre, publisher, year, and region.{% endblock %}
+{% block page_subtitle %}Interactive sales breakdowns by platform, genre, year, and region.{% endblock %}
 
 {% block content %}
 <div id="analytics-root">
@@ -28,30 +28,50 @@
         {% for g in genres %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
       </select>
     </div>
-    <div class="field">
-      <label for="publisher">Publisher</label>
-      <select id="publisher" name="publisher">
-        <option value="">All publishers</option>
-        {% for pub in all_publishers %}<option value="{{ pub }}">{{ pub }}</option>{% endfor %}
-      </select>
+    <div class="field filter-actions">
+      <span class="filter-label" aria-hidden="true">&nbsp;</span>
+      <button class="btn btn-ghost" id="analytics-reset" type="button">
+        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset filters
+      </button>
+    </div>
+    <div class="filter-extra full-span">
+      <label class="toggle-control">
+        <input type="checkbox" id="analytics-include-unknown" name="include_unknown" checked>
+        <span>Include unknown year ({{ unknown_year_count }} games)</span>
+      </label>
+      <span class="hint" id="analytics-unknown-note">Games with an unknown release year are included unless unchecked.</span>
+      <span class="pill filter-pill" id="analytics-publisher-pill" hidden></span>
     </div>
   </form>
 
-  <div class="card" style="display:flex;justify-content:space-between;align-items:center">
-    <div>
-      <h3 style="margin:0">Filtered market view</h3>
-      <p class="hint" style="margin:0.3rem 0 0">Charts update instantly when filters change.</p>
-    </div>
-    <span class="badge" id="analytics-count">Loading…</span>
-  </div>
-
   <section class="grid grid-2">
-    <div class="card"><h3>Platform-wise sales</h3><div id="a-platform" class="chart-box"></div></div>
-    <div class="card"><h3>Genre-wise sales</h3><div id="a-genre" class="chart-box"></div></div>
-    <div class="card"><h3>Publisher-wise sales</h3><div id="a-publisher" class="chart-box"></div></div>
-    <div class="card"><h3>Year-wise global sales</h3><div id="a-yearly" class="chart-box"></div></div>
-    <div class="card"><h3>Regional sales</h3><div id="a-regional" class="chart-box"></div></div>
-    <div class="card"><h3>Global sales distribution</h3><p class="hint">Clipped at 10M for readability</p><div id="a-dist" class="chart-box"></div></div>
+    <div class="card"><h3>Sales by release year</h3><p class="hint" id="timeline-note"></p><div class="pulse-plot" id="sales-time"></div></div>
+    <div class="card"><div class="arena-card-heading"><h3>Sales breakdown</h3><select id="split-by" aria-label="Sales breakdown"><option value="genre">Genre</option><option value="platform">Platform</option><option value="region">Region</option><option value="distribution">Distribution</option><option value="outliers">Outliers</option></select></div>
+    <p class="hint" id="split-help"></p><div class="pulse-plot" id="split-plot"></div></div>
+  </section>
+  <section class="grid grid-2">
+    <div class="card">
+      <h3>Sales by platform and genre</h3>
+      <p class="hint"><span id="analytics-count">Loading…</span> · <span id="filtered-sales"></span></p>
+      <p class="hint">Select a pair to filter the results.</p>
+      <div class="table-wrap" style="max-height:360px;overflow:auto">
+        <table class="data">
+          <thead><tr><th>Platform and genre</th><th class="num">Releases</th><th class="num">Copies</th></tr></thead>
+          <tbody id="sales-pairs"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card"><h3>Top publishers by sales</h3><p class="hint">Top 10 publishers matching your filters</p><div id="a-publisher" class="chart-box publisher-chart-box"></div></div>
+  </section>
+  <section id="market-analysis" class="card" style="scroll-margin-top:100px">
+    <h3>Full catalog analysis</h3>
+    <p class="hint" id="arc-count">Loading all releases…</p>
+    <p class="hint">These comparisons use the full catalog independently of the filters above.</p>
+    <nav id="modes" aria-label="Market analysis">
+      <button data-mode="rivals">Rivalries</button>
+      <button data-mode="markets">Regional leaders</button>
+    </nav>
+    <div id="market-panel"></div>
   </section>
 </div>
 {% endblock %}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Market Studio{% endblock %}
+{% block page_title %}Market Studio{% endblock %}
+{% block page_subtitle %}Select a market or a release year to update the entire studio.{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/studio.css">{% endblock %}
+{% block content %}
+<div id="studio">
+  <div class="studio-tools">
+    <select aria-label="Platform" id="platform-filter"><option value="">All platforms</option></select>
+    <select aria-label="Genre" id="genre-filter"><option value="">All genres</option></select>
+    <select aria-label="Publisher" id="publisher-filter"><option value="">All publishers</option></select>
+    <button id="studio-reset"><i class="fa-solid fa-rotate-left"></i> Reset</button>
+  </div>
+  <section class="world">
+    <div class="readout">
+      <div class="studio-line"><span class="eyebrow" id="scope">Global sales</span><span id="period">All years</span></div>
+      <h2 id="volume">Loading…</h2>
+      <div id="coverage" role="status"></div>
+      <div id="region-strip"></div>
+      <div id="regions"></div>
+      <button id="global"><i class="fa-solid fa-earth-americas"></i> Global view</button>
+    </div>
+    <div class="orbit">
+      <div id="planet" aria-label="Interactive market globe"></div>
+      <div id="globe-hint">Drag to rotate · Select a marker</div>
+    </div>
+  </section>
+  <section class="card timeline">
+    <div class="studio-line">
+      <h3>Sales by release year</h3>
+      <div class="studio-line">
+        <button id="all-years">All years</button><button id="unknown">Undated</button>
+        <button id="play-years">▶ Play</button>
+        <select id="speed" aria-label="Timeline speed"><option value="1800">0.5×</option><option selected value="900">1×</option><option value="450">2×</option></select>
+      </div>
+    </div>
+    <div id="year-bars" aria-label="Select release year"></div>
+    <div class="studio-line" id="year-axis"></div>
+    <div class="studio-line"><strong id="year-info"></strong><span class="hint">Lifetime copies · limited coverage after 2016</span></div>
+  </section>
+  <section class="card rankings">
+    <div class="studio-line">
+      <h3>Market leaders</h3>
+      <button id="save-board"><i class="fa-solid fa-download"></i> Rankings CSV</button>
+    </div>
+    <div class="studio-line">
+      <div id="group-tabs"><button data-key="1">Games</button><button data-key="2">Platforms</button><button data-key="4">Genres</button><button data-key="5">Publishers</button></div>
+      <input id="find-leader" type="search" placeholder="Search rankings" aria-label="Search rankings">
+    </div>
+    <p id="rank-note" class="hint"></p>
+    <div id="leaders"></div>
+    <div class="studio-line"><button id="back-page">← Previous</button><span id="rank-page"></span><button id="next-page">Next →</button></div>
+    <div id="breakdown" hidden></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script defer src="/static/js/studio.js"></script>{% endblock %}

@@ -3,60 +3,141 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}{{ app_name }}{% endblock %} · Video Game Sales</title>
+  <title>Game Pulse · {% block title %}Sales dashboard{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
-  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+  <link rel="stylesheet" href="/static/css/dashboard.css">
+  <script src="/static/js/plotly-2.35.2.min.js" defer></script>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+  </script>
   {% block head %}{% endblock %}
 </head>
 <body>
-  <div class="overlay" id="sidebar-overlay"></div>
+  <div class="particle-bg" id="particle-bg"></div>
   <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <div class="brand">
-        <div class="brand-mark">AS</div>
-        <div>
-          <h1>{{ app_name }}</h1>
-          <p>{{ app_tagline }}</p>
-        </div>
-      </div>
-      <nav class="nav">
-        <a href="{{ url_for('overview') }}" class="{{ 'active' if active == 'overview' else '' }}"><span class="icon"><i class="fa-solid fa-gauge-high"></i></span> Overview</a>
-        <a href="{{ url_for('analytics') }}" class="{{ 'active' if active == 'analytics' else '' }}"><span class="icon"><i class="fa-solid fa-chart-line"></i></span> Sales Analytics</a>
-        <a href="{{ url_for('explorer') }}" class="{{ 'active' if active == 'explorer' else '' }}"><span class="icon"><i class="fa-solid fa-gamepad"></i></span> Game Explorer</a>
-        <a href="{{ url_for('predict_page') }}" class="{{ 'active' if active == 'predict' else '' }}"><span class="icon"><i class="fa-solid fa-wand-magic-sparkles"></i></span> Sales Prediction</a>
-        <a href="{{ url_for('performance') }}" class="{{ 'active' if active == 'performance' else '' }}"><span class="icon"><i class="fa-solid fa-microchip"></i></span> Model Performance</a>
-        <a href="{{ url_for('dataset_page') }}" class="{{ 'active' if active == 'dataset' else '' }}"><span class="icon"><i class="fa-solid fa-database"></i></span> Dataset Information</a>
-        <a href="{{ url_for('documentation') }}" class="{{ 'active' if active == 'documentation' else '' }}"><span class="icon"><i class="fa-solid fa-book"></i></span> Project Documentation</a>
-      </nav>
-      <div class="sidebar-foot">
-        Predictive Analytics · Semester 7<br>
-        Global sales in millions of units
-      </div>
-    </aside>
-
+    <nav class="pulse-dock" aria-label="Main navigation">
+      {% set destinations = [
+        ('overview', 'Overview', 'Home', 'gauge-high'),
+        ('analytics', 'Sales Analytics', 'Sales', 'chart-line'),
+        ('explorer', 'Game Explorer', 'Games', 'gamepad'),
+        ('predict', 'Sales Prediction', 'Predict', 'wand-magic-sparkles'),
+        ('performance', 'Model Performance', 'Models', 'microchip'),
+        ('dataset', 'Dataset Information', 'Data', 'database'),
+        ('studio', 'Market Studio', 'Studio', 'earth-americas')
+      ] %}
+      {% for route, label, short, icon in destinations %}
+      <a href="{{ '/' if route == 'overview' else '/' ~ route }}" id="nav-{{ route }}"
+         title="{{ label }}" aria-label="{{ label }}" style="--slot:{{ loop.index0 }}"
+         {% if active == route %}aria-current="page"{% endif %}>
+        <i class="fa-solid fa-{{ icon }}" aria-hidden="true"></i>
+        <span>{{ label }}</span><small>{{ short }}</small>
+      </a>
+      {% endfor %}
+    </nav>
     <div class="main">
       <header class="topbar">
-        <div style="display:flex;gap:0.8rem;align-items:flex-start">
-          <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open menu"><i class="fa-solid fa-bars"></i></button>
-          <div>
-            <h2>{% block page_title %}Overview{% endblock %}</h2>
-            <p class="subtitle">{% block page_subtitle %}{% endblock %}</p>
-          </div>
+        <div class="topbar-left">
+          <a class="pulse-logo" href="/" aria-label="Game Pulse home"><i class="fa-solid fa-gamepad" aria-hidden="true"></i><span>Game <em>Pulse</em></span></a>
+          <h1>{% block page_title %}Overview{% endblock %}</h1>
         </div>
-        <div class="badge"><i class="fa-solid fa-circle" style="font-size:0.45rem"></i> {% block top_badge %}Live dataset{% endblock %}</div>
+        <div class="topbar-right">
+          <button class="btn btn-sm btn-ghost" id="tools" aria-label="Reports and presentation" title="Reports and presentation"><i class="fa-solid fa-sliders"></i></button>
+          <span class="badge" id="live-badge"><i class="fa-solid fa-circle" style="font-size:0.5rem"></i> Live dataset</span>
+          <button class="btn btn-sm btn-ghost" id="theme-toggle" type="button" aria-label="Switch theme" title="Switch theme">
+            <i class="fa-solid fa-moon" aria-hidden="true"></i>
+          </button>
+          <button class="btn btn-sm btn-ghost" id="cmd-palette-btn" type="button" aria-label="Open command palette" title="Search pages">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> <span class="shortcut">Ctrl K</span>
+          </button>
+        </div>
       </header>
-      <main class="content">
-        {% block content %}{% endblock %}
-      </main>
+
+      <div class="page-wrap">
+        <header class="page-header">
+          <div class="page-title">
+            <p>{% block page_subtitle %}{% endblock %}</p>
+          </div>
+          <div class="page-actions">
+            {% block page_actions %}{% endblock %}
+          </div>
+        </header>
+
+        <main class="content">
+          {% block content %}{% endblock %}
+        </main>
+      </div>
     </div>
   </div>
 
+  <!-- Command Palette -->
+  <div class="command-palette" id="cmd-palette">
+    <input type="text" class="cmd-search" id="cmd-search" placeholder="Jump to page or search games…" autocomplete="off">
+    <div class="cmd-results" id="cmd-results"></div>
+  </div>
+
+  <!-- Game Detail Modal -->
+  <div class="modal-backdrop" id="game-detail-modal" hidden role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="modal-dialog card">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow" id="detail-rank-eyebrow">GLOBAL RANK</span>
+          <h2 id="detail-title">Game Details</h2>
+        </div>
+        <button class="icon-button" id="detail-close" type="button" aria-label="Close popup">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="pill-row" id="detail-meta-pills"></div>
+      <div class="grid grid-3 detail-ranks" id="detail-ranks"></div>
+      <div class="grid grid-2 detail-charts">
+        <div><h4>Regional share</h4><div id="detail-region-donut" class="chart-box sm"></div></div>
+        <div><h4>Regional sales (M copies)</h4><div id="detail-region-bars" class="chart-box sm"></div></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="detail-fav-btn" type="button"><i class="fa-regular fa-star" aria-hidden="true"></i> Favorite</button>
+        <button class="btn btn-ghost" id="detail-compare-btn" type="button"><i class="fa-solid fa-code-compare" aria-hidden="true"></i> Add to compare</button>
+        <a class="btn btn-primary" id="detail-predict-btn" href="/predict"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Predict this game</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compare Games Modal -->
+  <div class="modal-backdrop" id="compare-modal" hidden role="dialog" aria-modal="true" aria-labelledby="compare-title">
+    <div class="modal-dialog modal-wide card">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">SIDE-BY-SIDE COMPARISON</span>
+          <h2 id="compare-title">Compare Games</h2>
+        </div>
+        <button class="icon-button" id="compare-close" type="button" aria-label="Close comparison">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="pill-row" id="compare-table-wrap"></div>
+      <div style="margin-top:16px">
+        <h4>Regional sales comparison (M copies)</h4>
+        <div id="compare-region-bars" class="chart-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container"></div>
+
   <script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  {% if active == "overview" %}
+  <script type="module" src="{{ url_for('static', filename='js/three-scenes.js') }}"></script>
+  {% endif %}
+  <script defer src="/static/js/pulse.js"></script>
+  <script defer src="/static/js/dashboard.js"></script>
+
+  <script defer src="/static/js/insights.js"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

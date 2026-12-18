@@ -1,49 +1,78 @@
 {% extends "base.html" %}
 {% block title %}Sales Prediction{% endblock %}
 {% block page_title %}Sales Prediction{% endblock %}
-{% block page_subtitle %}Estimate Global_Sales from Platform, Year, Genre, and Publisher — no regional leakage features.{% endblock %}
-{% block top_badge %}Model: {{ model_name }}{% endblock %}
+{% block page_subtitle %}Forecast global copies from a game title and release details.{% endblock %}
 
 {% block content %}
 <section class="prediction-hero">
   <form class="card" id="predict-form">
     <h3>Prediction inputs</h3>
-    <p class="hint">All fields are required. Rare publishers are mapped to “Other” to match training.</p>
+    <p class="hint">Title text, platform, year, genre, and publisher all inform the estimate.</p>
     <div class="grid" style="gap:0.85rem">
+      <div class="field full-width">
+        <label for="Name">Game title</label>
+        <input id="Name" name="Name" type="text" maxlength="160" placeholder="e.g. Mario Kart 8" required>
+      </div>
       <div class="field">
         <label for="Platform">Platform</label>
         <select id="Platform" name="Platform" required>
+          <option value="" selected disabled>Select platform</option>
           {% for p in platforms %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
         </select>
       </div>
       <div class="field">
         <label for="Year">Release year</label>
-        <input id="Year" name="Year" type="number" min="1980" max="2025" value="2010" required>
+        <input id="Year" name="Year" type="number" min="1980" max="{{ max_year }}" value="2010" required>
       </div>
       <div class="field">
         <label for="Genre">Genre</label>
         <select id="Genre" name="Genre" required>
+          <option value="" selected disabled>Select genre</option>
           {% for g in genres %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
         </select>
       </div>
       <div class="field">
         <label for="Publisher">Publisher</label>
-        <select id="Publisher" name="Publisher" required>
-          {% for pub in publishers %}<option value="{{ pub }}">{{ pub }}</option>{% endfor %}
+        <input id="Publisher" name="Publisher" list="publisher-options" placeholder="Search publisher" autocomplete="off" required>
+        <datalist id="publisher-options">
+          {% for pub in all_publishers if pub != 'Other' %}<option value="{{ pub }}">{% endfor %}
+          <option value="Other / Independent">
+        </datalist>
+      </div>
+      <div class="field full-width">
+        <label for="predict-model">Predict with</label>
+        <select id="predict-model" name="model">
+          <option value="Best model">Best model · {{ model_name }}</option>
+          {% for model in model_choices %}<option value="{{ model }}">{{ model }}</option>{% endfor %}
+          <option value="Compare all models">Compare all models</option>
         </select>
       </div>
-      <button class="btn btn-primary" type="submit">Predict global sales</button>
+      <div class="prediction-actions full-width">
+        <button class="btn btn-primary" type="submit"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Predict global sales</button>
+        <button class="btn btn-ghost" id="random-game" type="button"><i class="fa-solid fa-dice" aria-hidden="true"></i> Random data</button>
+        <button class="btn btn-ghost" id="reset-prediction" type="reset"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset</button>
+      </div>
+    </div>
+    <div class="recent-predictions" id="recent-predictions">
+      <div class="recent-header">
+        <span class="label" style="margin:0">Recent predictions</span>
+        <button class="btn-link" id="clear-recent-predictions" type="button" hidden>Clear</button>
+      </div>
+      <div class="recent-list" id="recent-predictions-list">
+        <span class="hint">Your recent predictions appear here for quick replay.</span>
+      </div>
     </div>
   </form>
 
   <div class="card result-card" id="predict-result">
-    <div class="empty-state">Submit a configuration to generate a live model prediction.</div>
+    <div class="empty-state">Enter game details to see the estimate, percentile, and similar releases.</div>
   </div>
 </section>
 
-<section class="card">
-  <h3>Top influencing features</h3>
-  <p class="hint">From the saved best model (coefficients or importances). Shown after a prediction.</p>
-  <div id="chart-pred-importance" class="chart-box sm"></div>
-</section>
+<section class="card" id="forecast-panel" hidden><h3>Sales outlook</h3><p class="hint">Compare your estimate with the catalog average and the threshold for the top 10% of releases.</p><div id="forecast-bars" class="pulse-plot"></div></section>
+<details class="card" id="prediction-contributions-card" hidden>
+  <summary>What influenced this estimate?</summary>
+  <p class="hint" id="prediction-contributions-summary"></p>
+  <ul id="forecast-effects"></ul>
+</details>
 {% endblock %}

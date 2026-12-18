@@ -1,0 +1,40 @@
+{
+  "train_hash": "ce0e64d43b9f5511184ab3c828c4e0149838af97dc55d37aacbe4cde0939f1b6",
+  "winner": "Random Forest",
+  "params": {
+    "max_depth": null,
+    "n_estimators": 200
+  },
+  "points": [
+    {
+      "percent": 10,
+      "rows": 1063,
+      "training": 0.19480231366710288,
+      "validation": 0.4525084200142405
+    },
+    {
+      "percent": 25,
+      "rows": 2666,
+      "training": 0.18191829506116935,
+      "validation": 0.4333688091061988
+    },
+    {
+      "percent": 50,
+      "rows": 5323,
+      "training": 0.17240821314777127,
+      "validation": 0.4318701406553013
+    },
+    {
+      "percent": 75,
+      "rows": 7980,
+      "training": 0.17221096934328445,
+      "validation": 0.41326309040427295
+    },
+    {
+      "percent": 100,
+      "rows": 10649,
+      "training": 0.16998592001896523,
+      "validation": 0.40647565762701465
+    }
+  ]
+}

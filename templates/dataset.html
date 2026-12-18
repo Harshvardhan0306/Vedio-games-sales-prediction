@@ -4,68 +4,115 @@
 {% block page_subtitle %}Schema, quality checks, and documentation for vgsales.csv.{% endblock %}
 
 {% block content %}
-<section class="grid grid-3">
-  <div class="card kpi"><div class="label">Records</div><div class="value">{{ "{:,}".format(profile.rows) }}</div></div>
-  <div class="card kpi"><div class="label">Columns</div><div class="value">{{ profile.columns }}</div></div>
-  <div class="card kpi"><div class="label">Duplicate rows</div><div class="value">{{ profile.duplicates }}</div></div>
+<section class="grid grid-5 dataset-kpis">
+  <div class="card quality-card">
+    <div class="r2-ring quality-ring" style="--r2-progress:{{ profile.completeness }}%">
+      <span>{{ "%.1f"|format(profile.completeness) }}%</span>
+    </div>
+    <div>
+      <div class="label">Data quality</div>
+      <div class="quality-meta">{{ "{:,}".format(profile.total_missing) }} missing cells · {{ profile.duplicates }} duplicates</div>
+    </div>
+  </div>
+  <div class="card kpi"><span class="kpi-icon"><i class="fa-solid fa-table-list" aria-hidden="true"></i></span><div class="label">Records</div><div class="value">{{ "{:,}".format(profile.rows) }}</div><div class="meta">Catalog rows</div></div>
+  <div class="card kpi"><span class="kpi-icon"><i class="fa-solid fa-table-columns" aria-hidden="true"></i></span><div class="label">Columns</div><div class="value">{{ "{:,}".format(profile.columns) }}</div><div class="meta">5 model inputs</div></div>
+  <div class="card kpi"><span class="kpi-icon"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></span><div class="label">Missing values</div><div class="value">{{ "{:,}".format(profile.total_missing) }}</div><div class="meta">Year (271) · Publisher (58)</div></div>
+  <div class="card kpi"><span class="kpi-icon"><i class="fa-solid fa-clone" aria-hidden="true"></i></span><div class="label">Duplicate rows</div><div class="value">{{ "{:,}".format(profile.duplicates) }}</div><div class="meta">Verified unique rows</div></div>
 </section>
 
 <section class="grid grid-2">
   <div class="card docs">
-    <h3>Description</h3>
-    <p style="color:var(--muted);margin:0">
-      {{ profile.source }}. Games with reported sales above 100,000 copies.
-      The modeling target is <code>{{ profile.target }}</code>. Features used for prediction:
-      {% for f in profile.model_features %}<code>{{ f }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.
+    <div class="arena-card-heading">
+      <h3>Data source and model inputs</h3>
+      <a class="btn btn-primary btn-sm" href="/catalog.csv">
+        <i class="fa-solid fa-download" aria-hidden="true"></i> Download full CSV
+      </a>
+    </div>
+    <p style="color:var(--muted);margin:10px 0 8px">
+      <strong>Source:</strong> {{ profile.source }}.
     </p>
-    <h3 style="margin-top:1rem">Leakage excluded</h3>
-    <div class="pill-row">
-      {% for c in profile.leakage_excluded %}<span class="pill">{{ c }}</span>{% endfor %}
+    <p style="color:var(--muted);margin:0 0 12px">
+      <strong>License:</strong> {{ profile.license }}
+    </p>
+    <div class="leakage-note">
+      <strong>Why regional sales are excluded:</strong> North America, Europe, Japan, and Rest of world add up directly to Global Sales, so using them as inputs would leak the answer at training time.
     </div>
   </div>
   <div class="card">
-    <h3>Missing values</h3>
-    {% if profile.missing %}
-    <div class="table-wrap">
-      <table class="data">
-        <thead><tr><th>Column</th><th>Missing count</th></tr></thead>
-        <tbody>
-          {% for col, cnt in profile.missing.items() %}
-          <tr><td>{{ col }}</td><td class="num">{{ cnt }}</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    <p class="empty-state">No missing values detected after load coercions.</p>
-    {% endif %}
-  </div>
-</section>
-
-<section class="card">
-  <h3>Column dictionary</h3>
+  <h3>Missing values by column</h3>
+  <p class="hint">Counts before filling missing data · {{ profile.columns }} columns checked</p>
+  <div id="missing-values" class="pulse-plot"></div>
+  <details class="missing-notes"><summary>How missing values are handled</summary>
+  {% if profile.missing %}
   <div class="table-wrap">
     <table class="data">
-      <thead><tr><th>Column</th><th>Dtype</th><th>Role</th></tr></thead>
+      <thead><tr><th>Column</th><th class="num">Missing count</th><th>How handled in pipeline</th></tr></thead>
       <tbody>
-        {% set roles = {
-          'Rank': 'Identifier / ranking',
-          'Name': 'Game title (not used in model)',
-          'Platform': 'Model feature',
-          'Year': 'Model feature',
-          'Genre': 'Model feature',
-          'Publisher': 'Model feature',
-          'NA_Sales': 'Regional sales — excluded (leakage)',
-          'EU_Sales': 'Regional sales — excluded (leakage)',
-          'JP_Sales': 'Regional sales — excluded (leakage)',
-          'Other_Sales': 'Regional sales — excluded (leakage)',
-          'Global_Sales': 'Prediction target'
+        {% for col, cnt in profile.missing.items() %}
+        <tr>
+          <td><strong>{{ col }}</strong></td>
+          <td class="num">{{ "{:,}".format(cnt) }}</td>
+          <td>{% if col == 'Year' %}Median imputation inside numeric preprocessing; toggleable in Analytics &amp; Explorer.{% elif col == 'Publisher' %}Filled as Unknown for exploration and imputed / mapped to Other in the model pipeline.{% else %}Imputed during preprocessing.{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty-state">No missing values detected.</p>
+  {% endif %}
+  </details>
+  </div>
+</section>
+<section class="card">
+  <div class="arena-card-heading">
+    <div><h3>Release counts</h3><p class="hint" id="profile-count"></p></div>
+    <select id="profile-dimension" aria-label="Group release counts by">
+      <option value="year">Release year</option><option value="platform">Platform</option><option value="genre">Genre</option>
+    </select>
+  </div>
+  <div class="chart-box sm" id="profile-bars"></div>
+</section>
+
+
+
+<section class="card"><h3>Correlation heatmap</h3><p class="hint">Values near +1 move together. Values near 0 show little linear relationship. Global sales include each region, so regional totals would give away the answer.</p><div id="correlations" class="pulse-plot"></div></section>
+<section class="card">
+  <div class="arena-card-heading" style="margin-bottom:12px">
+    <div>
+      <h3>Column dictionary</h3>
+      <p class="hint">Searchable schema, null counts, example values, and pipeline roles.</p>
+    </div>
+    <div class="field" style="min-width:240px">
+      <input id="dataset-dict-search" type="search" placeholder="Filter columns or roles…">
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data" id="dataset-dict-table">
+      <thead><tr><th>Column</th><th>Readable label</th><th>Dtype</th><th class="num">Nulls</th><th>Examples</th><th>Role</th></tr></thead>
+      <tbody>
+        {% set meta = {
+          'Rank': ('Overall rank', 'Identifier', 'badge-neutral'),
+          'Name': ('Game title', 'Feature', 'badge-teal'),
+          'Platform': ('Platform', 'Feature', 'badge-teal'),
+          'Year': ('Release year', 'Feature', 'badge-teal'),
+          'Genre': ('Genre', 'Feature', 'badge-teal'),
+          'Publisher': ('Publisher', 'Feature', 'badge-teal'),
+          'NA_Sales': ('North America (M copies)', 'Excluded for leakage', 'badge-amber'),
+          'EU_Sales': ('Europe (M copies)', 'Excluded for leakage', 'badge-amber'),
+          'JP_Sales': ('Japan (M copies)', 'Excluded for leakage', 'badge-amber'),
+          'Other_Sales': ('Rest of world (M copies)', 'Excluded for leakage', 'badge-amber'),
+          'Global_Sales': ('Global Sales (M copies)', 'Target', 'badge-purple')
         } %}
         {% for col in profile.column_names %}
+        {% set info = meta.get(col, (col, 'Other', 'badge-neutral')) %}
         <tr>
-          <td>{{ col }}</td>
+          <td><code>{{ col }}</code></td>
+          <td>{{ info[0] }}</td>
           <td><code>{{ profile.dtypes[col] }}</code></td>
-          <td>{{ roles.get(col, '—') }}</td>
+          <td class="num">{{ "{:,}".format(profile.missing.get(col, 0)) }}</td>
+          <td class="hint">{{ profile.examples.get(col, '—') }}</td>
+          <td><span class="role-badge {{ info[2] }}">{{ info[1] }}</span></td>
         </tr>
         {% endfor %}
       </tbody>
@@ -74,25 +121,32 @@
 </section>
 
 <section class="card">
-  <h3>Statistical summary (sales + year)</h3>
+  <h3>Statistical summary</h3>
+  <p class="hint">Sales columns are reported in M copies (unit shown in column headers).</p>
   <div class="table-wrap">
     <table class="data">
       <thead>
         <tr>
           <th>Stat</th>
-          {% for col in ['Year','NA_Sales','EU_Sales','JP_Sales','Other_Sales','Global_Sales'] %}
-          <th>{{ col }}</th>
-          {% endfor %}
+          <th class="num">Release year</th>
+          <th class="num">North America (M copies)</th>
+          <th class="num">Europe (M copies)</th>
+          <th class="num">Japan (M copies)</th>
+          <th class="num">Rest of world (M copies)</th>
+          <th class="num">Global Sales (M copies)</th>
         </tr>
       </thead>
       <tbody>
         {% for stat in ['count','mean','std','min','25%','50%','75%','max'] %}
         <tr>
-          <td>{{ stat }}</td>
+          <td><strong>{{ stat }}</strong></td>
           {% for col in ['Year','NA_Sales','EU_Sales','JP_Sales','Other_Sales','Global_Sales'] %}
           <td class="num">
             {% if profile.describe[col] and profile.describe[col][stat] is not none %}
-              {{ "%.3f"|format(profile.describe[col][stat]) }}
+              {% if stat == 'count' %}{{ "{:,}".format(profile.describe[col][stat]|int) }}
+              {% elif col == 'Year' %}{{ profile.describe[col][stat]|plain_year }}
+              {% else %}{{ profile.describe[col][stat]|plain_num }}
+              {% endif %}
             {% else %}—{% endif %}
           </td>
           {% endfor %}
@@ -102,4 +156,8 @@
     </table>
   </div>
 </section>
+{% endblock %}
+
+{% block scripts %}
+<script>window.DATASET_PROFILE = {{ profile | tojson }};</script>
 {% endblock %}
