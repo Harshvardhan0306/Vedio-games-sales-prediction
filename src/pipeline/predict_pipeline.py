@@ -10,7 +10,8 @@ import pandas as pd
 
 from src.exception import CustomException
 from src.logger import logging
-from src.utils.data_service import load_publisher_choices
+from src.utils.data_service import load_publisher_choices, load_metrics
+from src.pipeline import portable
 from src.config.allowed_models import ALLOWED_MODELS
 
 
@@ -82,6 +83,15 @@ class PredictPipeline:
         slug = re.sub(r"[^a-z0-9]+", "_", model_name.lower()).strip("_")
         return os.path.join("artifacts", f"model_{slug}.pkl")
 
+    @staticmethod
+    def local_ready():
+        return all(os.path.isfile(PredictPipeline._model_path(name))
+                   for name in [None, *ALLOWED_MODELS]) and os.path.isfile("artifacts/preprocessor.pkl")
+
+    @staticmethod
+    def ready():
+        return PredictPipeline.local_ready() or portable.available()
+
     def _load(self):
         if self._model is None:
             with _load_lock:
@@ -98,6 +108,11 @@ class PredictPipeline:
 
     def predict_many(self, input_df):
         try:
+            if not self.local_ready() and portable.available():
+                name = self.model_name
+                if name in (None, "Best model"):
+                    name = load_metrics()["winner"]
+                return portable.score(name, input_df)
             self._load()
             if self._preprocessor is not None:
                 # Legacy models expect separately transformed metadata.

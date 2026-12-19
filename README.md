@@ -89,7 +89,9 @@ The separate million-copy classifier uses logistic regression on the training pa
 
 ## Render deployment
 
-Use the included render.yaml blueprint. Its build installs dependencies and runs training because Git excludes the serialized models. Allow enough build time and memory for cross-validation. The service starts with `gunicorn app:app`.
+Use the included render.yaml blueprint. The build installs dependencies only. The app uses the compact trained models in `artifacts/portable/` when local pickle files are absent. Verify `/health` reports `artifacts_ready: true`, then run a sample forecast. For a manual Render service use `pip install -r requirements.txt` and `gunicorn --workers 1 --threads 2 --timeout 120 app:app`.
+
+After retraining locally, run `python -m scripts.export_portable` with trusted local model files and commit the updated portable directory, metrics and publisher map together. Rebuild optional benchmark and curve reports for a changed training split. The portable loader checks the metrics and mapping fingerprint and uses numeric tree arrays, learned feature parameters and native XGBoost JSON.
 
 ### Learning curve
 

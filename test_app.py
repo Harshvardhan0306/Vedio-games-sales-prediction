@@ -91,6 +91,23 @@ class AppTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertGreaterEqual(response.get_json()["prediction"], 0)
 
+    def test_deployed_models(self):
+        from unittest.mock import patch
+        from src.pipeline.predict_pipeline import PredictPipeline
+        from src.pipeline import portable
+        if PredictPipeline.local_ready() and not portable.available():
+            self.skipTest("Local models changed since the last portable export")
+        sample = dict(Name="Petz: Crazy Monkeyz", Platform="Wii", Year=2008,
+                      Genre="Simulation", Publisher="Ubisoft")
+        with patch.object(PredictPipeline, "local_ready", return_value=False):
+            self.assertTrue(self.client.get("/health").get_json()["artifacts_ready"])
+            r = self.client.post("/api/predict", json=sample)
+            self.assertEqual(r.status_code, 200)
+            self.assertGreaterEqual(r.get_json()["prediction"], 0)
+            with patch.object(portable, "available", return_value=False):
+                self.assertEqual(self.client.get("/health").get_json()["status"], "degraded")
+                self.assertEqual(self.client.post("/api/predict", json=sample).status_code, 503)
+
     def test_comparison(self):
         result = self.client.post("/api/predict", json=dict(GAME, model="Compare all models")).get_json()
         self.assertEqual(len(result["comparisons"]), 5)

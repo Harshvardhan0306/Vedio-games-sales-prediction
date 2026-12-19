@@ -18,6 +18,10 @@ def forecast_context(frame, pipeline):
             model, score = pickle.load(stream)
         result["probability"] = float(model.predict_proba(frame)[0, 1])
         result["brier"] = score
+    else:
+        from src.pipeline import portable
+        if portable.available():
+            result["probability"], result["brier"] = portable.milestone(frame)
     variants = []
     for field in ["Platform", "Genre", "Publisher"]:
         values = load_publisher_choices() if field == "Publisher" else df[field].unique()

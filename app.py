@@ -14,6 +14,7 @@ from src.logger import logging
 from src.utils.market import forecast_context
 from src.config.allowed_models import ALLOWED_MODELS
 from src.exception import CustomException
+from src.pipeline import portable
 from src.pipeline.predict_pipeline import CustomData, PredictPipeline
 from src.utils.data_service import (
     RAW_PATH,
@@ -146,17 +147,20 @@ def performance():
     root = Path(app.root_path) / "artifacts"
     report = root / "extra_trees_cv.json"
     train = root / "train.csv"
+    train_hash = sha256(train.read_bytes()).hexdigest() if train.exists() else (
+        portable.manifest().get("train_hash") if portable.available() else None
+    )
     curve = None
     curve_path = root / "learning_curve.json"
-    if curve_path.exists() and train.exists():
+    if curve_path.exists() and train_hash:
         measured = json.loads(curve_path.read_text(encoding="utf8"))
-        if (measured["train_hash"] == sha256(train.read_bytes()).hexdigest()
+        if (measured["train_hash"] == train_hash
                 and measured["winner"] == metrics.get("winner")
                 and measured["params"] == metrics.get("best_params")):
             curve = measured
-    if report.exists() and train.exists():
+    if report.exists() and train_hash:
         candidate = json.loads(report.read_text(encoding="utf8"))
-        if candidate["train_hash"] == sha256(train.read_bytes()).hexdigest():
+        if candidate["train_hash"] == train_hash:
             benchmark = candidate
     return render_template(
         "performance.html",
@@ -182,14 +186,11 @@ def dataset_page():
 
 @app.route("/health")
 def health():
-    artifacts_ok = (
-        os.path.exists("artifacts/model.pkl")
-        and os.path.exists("artifacts/preprocessor.pkl")
-    )
+    artifacts_ok = PredictPipeline.ready()
     metrics = load_metrics()
     return jsonify(
         {
-            "status": "ok",
+            "status": "ok" if artifacts_ok else "degraded",
             "artifacts_ready": artifacts_ok,
             "model": metrics.get("selected_model"),
             "test_r2": (metrics.get("test_metrics") or {}).get("r2"),
@@ -311,9 +312,7 @@ def api_whatif():
     if not platform or not genre or not publisher or year is None:
         return jsonify({"error": "platform, genre, publisher, year required"}), 400
 
-    if not os.path.exists("artifacts/model.pkl") or not os.path.exists(
-        "artifacts/preprocessor.pkl"
-    ):
+    if not PredictPipeline.ready():
         return jsonify({"error": "Model artifacts missing"}), 503
 
     df = load_dataset()
@@ -464,13 +463,11 @@ def api_predict():
             allowed = ", ".join(["Best model", *ALLOWED_MODELS.keys(), "Compare all models"])
             return jsonify({"error": f"Unknown model selection. Choose one of: {allowed}."}), 400
 
-        if not os.path.exists("artifacts/model.pkl") or not os.path.exists(
-            "artifacts/preprocessor.pkl"
-        ):
+        if not PredictPipeline.ready():
             return (
                 jsonify(
                     {
-                        "error": "Model artifacts missing. Run: python -m src.pipeline.train_pipeline"
+                        "error": "Forecasts are temporarily unavailable. Please try again later."
                     }
                 ),
                 503,
