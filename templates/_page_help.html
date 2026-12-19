@@ -1,0 +1,43 @@
+{% set guides = {
+  'overview': [
+    ('Start here', 'Explore games opens the catalog. Predict sales opens an editable example that runs without any typing.'),
+    ('Releases and titles', 'The same title on two platforms counts as two releases. Sales are lifetime copies, so 1M means one million copies, not money.'),
+    ('Explore the figures', 'Open a bestseller for regional totals. Use Explain trend under a small line chart to see its date range and peak.')
+  ],
+  'analytics': [
+    ('Narrow the results', 'Choose a year range, platform or genre. Keep unknown years checked to include undated games in totals. Only dated releases appear on the timeline.'),
+    ('Read a chart', 'Choose a sales breakdown. Select a genre or platform bar to filter, or select a platform and genre pair. Reset filters brings back the full catalog.'),
+    ('Compare rivals', 'Rivalries and Regional leaders use the entire catalog, independent of the filters above. A release year groups games by launch date, not the year copies were purchased.')
+  ],
+  'explorer': [
+    ('Search', 'Search by part of a title, then narrow by publisher, platform or genre. Explain these results totals all matching pages. Global figures include Japan and other territories.'),
+    ('Save and compare', 'In Table view, use the star to save a favorite in this browser. Tick Cmp for two to four releases and open Compare to see regional sales.'),
+    ('Try a forecast', 'Switch to Cards and choose Forecast. Covers are illustrations. Load cover art sends the visible titles to Wikipedia to look for matching images.')
+  ],
+  'predict': [
+    ('Choose a scenario', 'Neon Drift Circuit is a fictional sample. Platform means the system the game runs on. Genre is the type of game. Publisher is the company releasing it. Reset sample restores the defaults.'),
+    ('Choose a model', 'Best model uses the highest validation score. Compare all models runs the same inputs through all five. A new publisher may be grouped with Other.'),
+    ('Interpret the result', 'Percentile compares your estimate with recorded releases. The historical range uses previous prediction errors. Neither guarantees sales. Recent predictions stay in this browser.')
+  ],
+  'performance': [
+    ('Choose a model', 'Select a ranked card to update feature importance, actual versus predicted sales and residuals. The learning curve always describes the selected winner.'),
+    ('Compare fairly', 'Cross-validation tests groups of titles in five rounds. Holdout means titles set aside until the final check. The winner was chosen before seeing the holdout results.'),
+    ('Read the scores', 'Higher R² means a better fit. Lower MAE means a smaller average miss. RMSE and MSE penalize large mistakes more heavily. Open Explain this chart for a worked interpretation.')
+  ],
+  'dataset': [
+    ('Check completeness', 'A missing cell is one empty field. A release can have several. Expand the missing-value notes to see how the model handles each field.'),
+    ('Inspect columns', 'The dictionary explains each field and its role. The target is what the model predicts. Inputs are the details it can use before launch.'),
+    ('Review the source', 'Compare release counts by year, platform or genre. Download full CSV gives the original catalog, including missing values.')
+  ],
+  'studio': [
+    ('Pick a market', 'Drag the globe to rotate it. Choose a marker or market name to update the timeline and rankings. Rest of world combines several territories.'),
+    ('Play the timeline', 'Press Play to advance through years with releases. A bar totals lifetime sales of games launched that year. Undated shows releases with no known year.'),
+    ('Explore leaders', 'Switch between games, platforms, genres and publishers. Select a ranked entry for its releases. Rankings CSV exports the full ranking for the current market and filters.')
+  ]
+} %}
+<details class="page-help">
+  <summary><i class="fa-regular fa-circle-question" aria-hidden="true"></i> How to use this page</summary>
+  <div>{% for title, copy in guides[active] %}
+    <section><h3>{{ title }}</h3><p>{{ copy }}</p></section>
+  {% endfor %}</div>
+</details>

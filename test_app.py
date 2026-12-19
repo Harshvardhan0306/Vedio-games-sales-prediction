@@ -57,6 +57,40 @@ class AppTests(unittest.TestCase):
                 for i, value in enumerate(summary["regions"]):
                     self.assertAlmostEqual(value, sum(r[6+i] for r in rows))
 
+    def test_first_visit(self):
+        from html.parser import HTMLParser
+
+        class Defaults(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.values = {}
+                self.select = None
+
+            def handle_starttag(self, tag, attrs):
+                fields = dict(attrs)
+                if tag == "input" and fields.get("name") in GAME:
+                    self.values[fields["name"]] = fields.get("value")
+                if tag == "select":
+                    self.select = fields.get("name")
+                if tag == "option" and self.select and "disabled" not in fields:
+                    if "selected" in fields or self.select not in self.values:
+                        self.values[self.select] = fields.get("value")
+
+            def handle_endtag(self, tag):
+                if tag == "select":
+                    self.select = None
+
+        for path in ("/", "/analytics", "/explorer", "/predict", "/performance", "/dataset", "/studio"):
+            self.assertIn(b"How to use this page", self.client.get(path).data)
+        parser = Defaults()
+        parser.feed(self.client.get("/predict").get_data(as_text=True))
+        self.assertEqual(parser.values["model"], "Best model")
+        self.assertTrue(all(parser.values.get(field) for field in GAME))
+        self.assertNotIn(parser.values["Name"], {row[1] for row in self.client.get("/api/catalog").get_json()})
+        response = self.client.post("/api/predict", json=parser.values)
+        self.assertEqual(response.status_code, 200)
+        self.assertGreaterEqual(response.get_json()["prediction"], 0)
+
     def test_comparison(self):
         result = self.client.post("/api/predict", json=dict(GAME, model="Compare all models")).get_json()
         self.assertEqual(len(result["comparisons"]), 5)

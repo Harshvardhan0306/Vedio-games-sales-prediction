@@ -18,7 +18,7 @@ Status key:
 | `requirements.txt` | COMPLETED AND TESTED |
 | Professional project architecture | COMPLETED AND TESTED |
 | Git initialized | COMPLETED AND TESTED |
-| GitHub readiness (remote/PR left to student account) | IMPLEMENTED BUT NOT TESTED (no remote configured) |
+| GitHub repository | Remote configured and initial dashboard pushed to main. No pull request claimed. |
 | `README.md` | COMPLETED AND TESTED |
 | `.gitignore` | COMPLETED AND TESTED |
 | Dataset documentation | COMPLETED AND TESTED |
@@ -32,7 +32,7 @@ Status key:
 | DEBUG / INFO / WARNING / ERROR / CRITICAL usage | COMPLETED AND TESTED |
 | `src/exception.py` + `CustomException` | COMPLETED AND TESTED |
 | Logging in major pipeline components | COMPLETED AND TESTED |
-| Feature branch workflow documented / used | COMPLETED AND TESTED (local branches; GitHub PR needs your remote) |
+| Feature branch workflow documented / used | COMPLETED AND TESTED (local branches, no pull request claimed) |
 | `logs/` gitignored | COMPLETED AND TESTED |
 
 ## Unit 3 — Experiment Tracking & Pipeline Structuring
@@ -91,9 +91,9 @@ Status key:
 | Input validation | COMPLETED AND TESTED |
 | Flask integration | COMPLETED AND TESTED |
 | Premium HTML/CSS/JS UI (7 pages) | COMPLETED AND TESTED |
-| Real predictions from saved model | COMPLETED AND TESTED (e.g. Wii/2006/Sports/Nintendo → 3.187M) |
-| Gunicorn / Procfile / render.yaml | COMPLETED AND TESTED (config present; Render cloud deploy needs your account) |
-| Live Render URL | BLOCKED BY MISSING DATA OR DEPENDENCY (requires student GitHub + Render account) |
+| Real predictions from saved model | COMPLETED AND TESTED (Neon Drift Circuit, PS3, 2011, Racing, Electronic Arts → 1.096M on the current saved model) |
+| Gunicorn / Procfile / render.yaml | Configuration present. Cloud runtime not verified. |
+| Live Render URL | Not verified in this review |
 
 ---
 
@@ -101,7 +101,7 @@ Status key:
 
 | Feature | Status |
 |---------|--------|
-| Sidebar navigation (7 sections) | COMPLETED AND TESTED |
+| Floating dock navigation (7 sections) | COMPLETED AND TESTED |
 | Overview KPIs + charts from real dataset | COMPLETED AND TESTED |
 | Analytics filters + Plotly charts | COMPLETED AND TESTED |
 | Game explorer search/filter/pagination | COMPLETED AND TESTED |

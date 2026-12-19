@@ -1,5 +1,10 @@
 # Game Pulse
 
+**Try it first.** In Sales Prediction, press Predict global sales with the fictional sample already filled in. Switch PS3 to X360 to compare the estimates. Reset sample returns the form to its starting values. Every page has expandable instructions.
+
+**Viva practice.** Open [the six-unit study guide](docs/Game_Pulse_Viva.html) locally in a browser for a walkthrough, code references and practice questions.
+
+
 End-to-end ML application that predicts **global video game sales** from title text, **Platform**, **Year**, **Genre**, and **Publisher**. Sales are displayed in millions of copies (`M copies`), not currency or revenue.
 
 ## Live local app

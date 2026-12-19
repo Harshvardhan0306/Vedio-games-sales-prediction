@@ -139,7 +139,7 @@
       ["/dataset","Source data","Check missing values and distributions. Regional totals and rank would reveal the target, so they stay outside the model."],
       ["/analytics","Market patterns","Select a platform and genre to find its top publishers."],
       ["/performance","Model selection","Compare average errors on games the models had never seen."],
-      ["/predict?compare=1","Live forecast","Choose Random data and predict. Compare estimates, the historical range and the effect of each input."],
+      ["/predict?compare=1","Live forecast","Use the sample and predict. Compare estimates, the historical range and the effect of each input."],
       ["/studio","Market Studio","Explore the regional sales globe and compare platform trends by release year."]
     ];
     const index=Number(new URLSearchParams(location.search).get("tour"));
